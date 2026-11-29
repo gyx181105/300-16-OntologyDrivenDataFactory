@@ -85,3 +85,33 @@ async def semantics(project_id: str, dataset_id: str, request: Request):
 @router.get("/{dataset_id}/context-graph")
 async def context_graph(project_id: str, dataset_id: str, request: Request):
     return await inspect_semantic_resource(project_id, dataset_id, request, graph_inspection)
+
+from app.services.ontology_inspection import load_ontology, align_snapshot
+
+async def project_ontology(request, project):
+    try:
+        return await run_in_threadpool(load_ontology, request.app.state.settings.ontology, project)
+    except FileNotFoundError:
+        raise HTTPException(404, "Local ontology snapshot not installed") from None
+    except NotImplementedError:
+        raise HTTPException(503, "KEE provider not configured") from None
+    except (ValueError, OSError):
+        raise HTTPException(422, "Invalid ontology snapshot") from None
+
+@router.get("/{dataset_id}/ontology")
+async def ontology(project_id: str, dataset_id: str, request: Request):
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session, project_id, dataset_id)
+        project = await get_project(session, project_id)
+        return await project_ontology(request, project)
+
+@router.get("/{dataset_id}/alignment")
+async def alignment(project_id: str, dataset_id: str, request: Request):
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        project = await get_project(session, project_id)
+        snapshot = await project_ontology(request, project)
+        try:
+            return await run_in_threadpool(align_snapshot, request.app.state.settings.storage.datasets_dir, dataset, snapshot)
+        except (ValueError, OSError):
+            raise HTTPException(422, "Alignment failed or snapshot invalid") from None
