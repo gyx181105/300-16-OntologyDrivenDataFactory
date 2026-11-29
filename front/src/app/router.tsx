@@ -31,6 +31,7 @@ import {
     } from "lucide-react"
     
     import { AppLayout } from "@/layouts/AppLayout"
+import { GovernancePlanPage } from "@/features/governance/GovernancePlanPage"
 import { OntologyMappingPage } from "@/features/ontology/OntologyMappingPage"
 import { SemanticPage } from "@/features/semantics/SemanticPage"
 import { ContextGraphPage } from "@/features/context-graph/ContextGraphPage"
@@ -454,14 +455,14 @@ import { DatasetsPage } from "@/features/datasets/DatasetsPage"
           return {
             id: route.id,
             index: true,
-            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "ontology" ? <OntologyMappingPage /> : <RoutePlaceholder route={route} />,
+            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : <RoutePlaceholder route={route} />,
           }
         }
     
         return {
           id: route.id,
           path: route.path.slice(1),
-          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "ontology" ? <OntologyMappingPage /> : <RoutePlaceholder route={route} />,
+          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : <RoutePlaceholder route={route} />,
         }
       }
     )
