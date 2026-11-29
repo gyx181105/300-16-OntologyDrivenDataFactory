@@ -6,6 +6,8 @@ type User = {id:string;username:string;role:string}
 const AuthContext = createContext<User|null>(null)
 export const useAuth = () => useContext(AuthContext)
 export function AuthGate({children}:{children:ReactNode}){
+ const [registering,setRegistering]=useState(false)
+ const [manage,setManage]=useState(false)
  const [user,setUser]=useState<User|null>(null)
  const [loading,setLoading]=useState(true)
  const [username,setUsername]=useState("")
@@ -14,9 +16,19 @@ export function AuthGate({children}:{children:ReactNode}){
  const [busy,setBusy]=useState(false)
  const cache=useQueryClient()
  useEffect(()=>{let active=true;void apiClient.get<User>("/auth/me").then(r=>{if(active)setUser(r.data)}).catch(()=>{}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[])
- async function login(e:FormEvent){e.preventDefault();setBusy(true);setError("");try{const r=await apiClient.post<User>("/auth/login",{username,password});cache.clear();setUser(r.data)}catch{setError("登录失败，请检查账户、密码或后端连接。")}finally{setBusy(false);setPassword("")}}
+ async function login(e:FormEvent){e.preventDefault();setBusy(true);setError("");try{if(registering){await apiClient.post("/auth/register",{username,password});setRegistering(false);setError("注册成功，请登录。");return}const r=await apiClient.post<User>("/auth/login",{username,password});cache.clear();setUser(r.data)}catch{setError("操作失败，请检查用户名、密码是否符合要求或账户是否已存在。")}finally{setBusy(false);setPassword("")}}
  async function logout(){setBusy(true);try{await apiClient.post("/auth/logout");cache.clear();setUser(null)}catch{setError("退出失败，请重试。")}finally{setBusy(false)}}
  if(loading)return <div className="p-8">正在检查登录状态…</div>
- if(!user)return <main className="flex min-h-screen items-center justify-center bg-background p-6"><form onSubmit={login} className="w-full max-w-sm space-y-4 rounded-lg border p-8"><h1 className="text-2xl font-semibold">ODGE</h1><p className="text-sm text-muted-foreground">登录治理工作空间</p><label className="block text-sm">用户名<input required autoComplete="username" className="mt-1 w-full rounded border bg-background p-2" value={username} onChange={e=>setUsername(e.target.value)}/></label><label className="block text-sm">密码<input required type="password" autoComplete="current-password" className="mt-1 w-full rounded border bg-background p-2" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<p role="alert">{error}</p>}<Button className="w-full" type="submit" disabled={busy}>登录</Button></form></main>
- return <AuthContext.Provider value={user}><div className="fixed bottom-8 right-4 z-50 flex items-center gap-2 rounded border bg-background p-2 text-xs">{user.username} · {user.role}<Button size="sm" disabled={busy} onClick={()=>void logout()}>退出</Button>{error&&<span role="alert">{error}</span>}</div>{children}</AuthContext.Provider>
+ if(!user)return <main className="flex min-h-screen items-center justify-center bg-background p-6"><form onSubmit={login} className="w-full max-w-sm space-y-4 rounded-lg border p-8"><h1 className="text-2xl font-semibold">ODGE</h1><p className="text-sm text-muted-foreground">{registering?"注册账户（密码至少12位）":"登录治理工作空间"}</p><label className="block text-sm">用户名<input required autoComplete="username" className="mt-1 w-full rounded border bg-background p-2" value={username} onChange={e=>setUsername(e.target.value)}/></label><label className="block text-sm">密码<input required type="password" autoComplete={registering?"new-password":"current-password"} minLength={registering?12:1} className="mt-1 w-full rounded border bg-background p-2" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<p role="alert">{error}</p>}<Button className="w-full" type="submit" disabled={busy}>{registering?"注册":"登录"}</Button><Button type="button" variant="outline" className="w-full" onClick={()=>{setRegistering(!registering);setError("")}}>{registering?"返回登录":"注册新账户"}</Button></form></main>
+ return <AuthContext.Provider value={user}><div className="fixed bottom-8 right-4 z-50 flex items-center gap-2 rounded border bg-background p-2 text-xs">{user.username} · {user.role}{user.role==="admin"&&<Button size="sm" onClick={()=>setManage(!manage)}>用户管理</Button>}<Button size="sm" disabled={busy} onClick={()=>void logout()}>退出</Button>{error&&<span role="alert">{error}</span>}</div>{user.role==="pending"?<main className="p-8">账户已注册，等待管理员分配权限。分配后请重新登录。</main>:manage&&user.role==="admin"?<UserManagement actor={user.id}/>:children}</AuthContext.Provider>
+}
+
+function UserManagement({actor}:{actor:string}){
+ const [users,setUsers]=useState<User[]>([])
+ const [error,setError]=useState("")
+ const [busy,setBusy]=useState(false)
+ async function refresh(){try{setUsers((await apiClient.get<User[]>("/auth/users")).data)}catch{setError("无法读取用户列表")}}
+ useEffect(()=>{void refresh()},[])
+ async function assign(id:string,role:string){setBusy(true);setError("");try{await apiClient.patch("/auth/users/"+encodeURIComponent(id)+"/role",{role});await refresh()}catch{setError("权限更新失败")}finally{setBusy(false)}}
+ return <main className="mx-auto max-w-3xl space-y-4 p-8"><h1 className="text-xl font-semibold">用户与权限管理</h1><Button variant="outline" onClick={()=>void refresh()}>刷新</Button>{error&&<p role="alert">{error}</p>}<table className="w-full text-sm"><thead><tr><th className="text-left">用户名</th><th className="text-left">角色</th></tr></thead><tbody>{users.map(u=><tr key={u.id} className="border-b"><td className="p-3">{u.username}</td><td><select className="rounded border bg-background p-2" value={u.role} disabled={busy||u.id===actor} onChange={e=>void assign(u.id,e.target.value)}><option value="pending">待授权</option><option value="operator">操作员</option><option value="reviewer">审核员</option><option value="admin">管理员</option></select></td></tr>)}</tbody></table></main>
 }
