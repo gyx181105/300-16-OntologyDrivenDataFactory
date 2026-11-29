@@ -1,0 +1,480 @@
+
+import {
+      createBrowserRouter,
+      Link,
+      Outlet,
+      type RouteObject,
+    } from "react-router-dom"
+    
+    import {
+      LayoutDashboard,
+      FolderKanban,
+      Database,
+      Table2,
+      ListTree,
+      ChartNoAxesCombined,
+      BrainCircuit,
+      Network,
+      GitFork,
+      FileCode2,
+      Workflow,
+      PlayCircle,
+      ClipboardCheck,
+      ShieldCheck,
+      GitBranch,
+      PackageCheck,
+      RefreshCw,
+      FlaskConical,
+      Settings,
+      ArrowLeft,
+      Construction,
+      type LucideIcon,
+    } from "lucide-react"
+    
+    // ==================================================
+    // Route Types
+    // ==================================================
+    
+    export type RouteGroup =
+      | "workspace"
+      | "data"
+      | "intelligence"
+      | "governance"
+      | "quality"
+      | "system"
+    
+    export type RouteStatus =
+      | "available"
+      | "partial"
+      | "planned"
+    
+    export interface AppRoute {
+      id: string
+      path: string
+      title: string
+      titleEn: string
+      description: string
+      group: RouteGroup
+      icon: LucideIcon
+    
+      // Backend capability status.
+      // This does not indicate frontend completion.
+      status: RouteStatus
+    }
+    
+    export interface NavigationGroup {
+      id: RouteGroup
+      title: string
+      titleEn: string
+    }
+    
+    // ==================================================
+    // Navigation Groups
+    // ==================================================
+    
+    export const navigationGroups: NavigationGroup[] = [
+      {
+        id: "workspace",
+        title: "工作空间",
+        titleEn: "Workspace",
+      },
+      {
+        id: "data",
+        title: "数据基础",
+        titleEn: "Data Foundation",
+      },
+      {
+        id: "intelligence",
+        title: "语义智能",
+        titleEn: "Semantic Intelligence",
+      },
+      {
+        id: "governance",
+        title: "治理引擎",
+        titleEn: "Governance Engine",
+      },
+      {
+        id: "quality",
+        title: "质量与演进",
+        titleEn: "Quality & Evolution",
+      },
+      {
+        id: "system",
+        title: "系统管理",
+        titleEn: "System",
+      },
+    ]
+    
+    // ==================================================
+    // Application Route Registry
+    // ==================================================
+    
+    export const appRoutes: AppRoute[] = [
+      // ------------------------------------------------
+      // Workspace
+      // ------------------------------------------------
+    
+      {
+        id: "dashboard",
+        path: "/",
+        title: "工作台",
+        titleEn: "Overview",
+        description: "全局工作空间与数据治理概览",
+        group: "workspace",
+        icon: LayoutDashboard,
+        status: "planned",
+      },
+      {
+        id: "projects",
+        path: "/projects",
+        title: "项目管理",
+        titleEn: "Projects",
+        description: "管理数据治理项目及项目资源",
+        group: "workspace",
+        icon: FolderKanban,
+        status: "available",
+      },
+    
+      // ------------------------------------------------
+      // Data Foundation
+      // ------------------------------------------------
+    
+      {
+        id: "sources",
+        path: "/sources",
+        title: "数据源",
+        titleEn: "Data Sources",
+        description: "管理数据接入与数据连接器",
+        group: "data",
+        icon: Database,
+        status: "partial",
+      },
+      {
+        id: "datasets",
+        path: "/datasets",
+        title: "数据集",
+        titleEn: "Datasets",
+        description: "管理数据集、数据快照与数据资产",
+        group: "data",
+        icon: Table2,
+        status: "available",
+      },
+      {
+        id: "metadata",
+        path: "/metadata",
+        title: "元数据",
+        titleEn: "Metadata",
+        description: "管理字段、数据类型与结构化元数据",
+        group: "data",
+        icon: ListTree,
+        status: "partial",
+      },
+      {
+        id: "profiling",
+        path: "/profiling",
+        title: "数据画像",
+        titleEn: "Data Profiling",
+        description: "分析字段类型、分布、缺失值及数据特征",
+        group: "data",
+        icon: ChartNoAxesCombined,
+        status: "partial",
+      },
+    
+      // ------------------------------------------------
+      // Semantic Intelligence
+      // ------------------------------------------------
+    
+      {
+        id: "semantics",
+        path: "/semantics",
+        title: "语义识别",
+        titleEn: "Semantic Recognition",
+        description: "基于 USTS 识别字段的业务语义",
+        group: "intelligence",
+        icon: BrainCircuit,
+        status: "partial",
+      },
+      {
+        id: "ontology",
+        path: "/ontology",
+        title: "本体映射",
+        titleEn: "Ontology Mapping",
+        description: "将字段语义与领域本体概念进行对齐",
+        group: "intelligence",
+        icon: Network,
+        status: "partial",
+      },
+      {
+        id: "context-graph",
+        path: "/context-graph",
+        title: "字段关系图谱",
+        titleEn: "Field Context Graph",
+        description: "分析字段上下文与字段之间的关联",
+        group: "intelligence",
+        icon: GitFork,
+        status: "partial",
+      },
+    
+      // ------------------------------------------------
+      // Governance Engine
+      // ------------------------------------------------
+    
+      {
+        id: "rules",
+        path: "/rules",
+        title: "治理规则",
+        titleEn: "Governance Rules",
+        description: "管理 GIR 治理规则与算子配置",
+        group: "governance",
+        icon: FileCode2,
+        status: "partial",
+      },
+      {
+        id: "workflows",
+        path: "/workflows",
+        title: "治理流程",
+        titleEn: "Workflows",
+        description: "组织治理计划与数据处理流程",
+        group: "governance",
+        icon: Workflow,
+        status: "partial",
+      },
+      {
+        id: "jobs",
+        path: "/jobs",
+        title: "执行任务",
+        titleEn: "Execution Jobs",
+        description: "查看治理任务状态及执行结果",
+        group: "governance",
+        icon: PlayCircle,
+        status: "partial",
+      },
+      {
+        id: "reviews",
+        path: "/reviews",
+        title: "人工审核",
+        titleEn: "Human Review",
+        description: "审核语义映射与治理执行计划",
+        group: "governance",
+        icon: ClipboardCheck,
+        status: "partial",
+      },
+    
+      // ------------------------------------------------
+      // Quality & Evolution
+      // ------------------------------------------------
+    
+      {
+        id: "quality",
+        path: "/quality",
+        title: "质量评估",
+        titleEn: "Data Quality",
+        description: "分析治理结果与数据质量指标",
+        group: "quality",
+        icon: ShieldCheck,
+        status: "partial",
+      },
+      {
+        id: "lineage",
+        path: "/lineage",
+        title: "数据血缘",
+        titleEn: "Data Lineage",
+        description: "追踪数据来源、转换规则与处理过程",
+        group: "quality",
+        icon: GitBranch,
+        status: "planned",
+      },
+      {
+        id: "exports",
+        path: "/exports",
+        title: "数据发布",
+        titleEn: "Data Publishing",
+        description: "发布治理后的高质量数据集",
+        group: "quality",
+        icon: PackageCheck,
+        status: "planned",
+      },
+      {
+        id: "evolution",
+        path: "/evolution",
+        title: "知识演进",
+        titleEn: "Knowledge Evolution",
+        description: "管理人工反馈、知识复用与本体演进建议",
+        group: "quality",
+        icon: RefreshCw,
+        status: "partial",
+      },
+      {
+        id: "benchmarks",
+        path: "/benchmarks",
+        title: "基准测试",
+        titleEn: "Benchmarks",
+        description: "评估 ODGE 算法效果与工程性能",
+        group: "quality",
+        icon: FlaskConical,
+        status: "planned",
+      },
+    
+      // ------------------------------------------------
+      // System
+      // ------------------------------------------------
+    
+      {
+        id: "settings",
+        path: "/settings",
+        title: "系统设置",
+        titleEn: "Settings",
+        description: "管理系统配置、模型服务及 KEE 接入",
+        group: "system",
+        icon: Settings,
+        status: "partial",
+      },
+    ]
+    
+    // ==================================================
+    // Route Utilities
+    // ==================================================
+    
+    export function getRouteById(
+      id: string
+    ): AppRoute | undefined {
+      return appRoutes.find((route) => route.id === id)
+    }
+    
+    export function getRouteByPath(
+      pathname: string
+    ): AppRoute | undefined {
+      const normalizedPath =
+        pathname.replace(/\/+$/, "") || "/"
+    
+      return appRoutes.find(
+        (route) => route.path === normalizedPath
+      )
+    }
+    
+    export function getRoutesByGroup(
+      group: RouteGroup
+    ): AppRoute[] {
+      return appRoutes.filter(
+        (route) => route.group === group
+      )
+    }
+    
+    // ==================================================
+    // Temporary Route Components
+    // ==================================================
+    
+    function RoutePlaceholder({
+      route,
+    }: {
+      route: AppRoute
+    }) {
+      const Icon = route.icon
+    
+      return (
+        <section className="flex min-h-[400px] flex-col items-center justify-center px-6 py-12 text-center">
+          <div className="mb-5 flex size-12 items-center justify-center rounded-lg border border-border bg-muted">
+            <Icon
+              size={22}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+          </div>
+    
+          <p className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">
+            {route.titleEn}
+          </p>
+    
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {route.title}
+          </h1>
+    
+          <p className="mt-3 max-w-md text-sm text-muted-foreground">
+            {route.description}
+          </p>
+    
+          <div className="mt-6 inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs text-muted-foreground">
+            <Construction
+              size={14}
+              aria-hidden="true"
+            />
+            页面尚未实现
+          </div>
+        </section>
+      )
+    }
+    
+    function RootOutlet() {
+      return <Outlet />
+    }
+    
+    function NotFoundPage() {
+      return (
+        <main className="flex min-h-[400px] flex-col items-center justify-center gap-4 px-6 text-center">
+          <p className="font-mono text-sm text-muted-foreground">
+            ERROR / 404
+          </p>
+    
+          <h1 className="text-3xl font-semibold">
+            页面不存在
+          </h1>
+    
+          <p className="text-sm text-muted-foreground">
+            当前访问的工作空间不存在。
+          </p>
+    
+          <Link
+            to="/"
+            className="mt-3 inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm hover:bg-accent"
+          >
+            <ArrowLeft
+              size={14}
+              aria-hidden="true"
+            />
+            返回工作台
+          </Link>
+        </main>
+      )
+    }
+    
+    // ==================================================
+    // Route Configuration
+    // ==================================================
+    
+    const children: RouteObject[] = appRoutes.map(
+      (route): RouteObject => {
+        if (route.path === "/") {
+          return {
+            id: route.id,
+            index: true,
+            element: <RoutePlaceholder route={route} />,
+          }
+        }
+    
+        return {
+          id: route.id,
+          path: route.path.slice(1),
+          element: <RoutePlaceholder route={route} />,
+        }
+      }
+    )
+    
+    children.push({
+      id: "not-found",
+      path: "*",
+      element: <NotFoundPage />,
+    })
+    
+    // ==================================================
+    // Application Router
+    // ==================================================
+    
+    export const router = createBrowserRouter([
+      {
+        id: "root",
+        path: "/",
+        element: <RootOutlet />,
+        children,
+      },
+    ])
+    
