@@ -7,6 +7,7 @@ router = APIRouter(prefix="/jobs", tags=["Governance"])
 
 @router.get("/{job_id}")
 async def detail(job_id: str, request: Request):
+    await principal(request, "operator", "reviewer", "admin")
     async with request.app.state.database.session() as session:
         job = await get_job(session, job_id)
         if job is None:
@@ -46,7 +47,7 @@ async def scoped_job(session, project_id, dataset_id, job_id):
 
 @router.post("/projects/{project_id}/datasets/{dataset_id}", status_code=201)
 async def create_job(project_id: str, dataset_id: str, body: PreviewRequest, request: Request):
-    principal(request, "operator")
+    await principal(request, "operator")
     async with request.app.state.database.transaction() as session:
         dataset = await scoped_dataset(session, project_id, dataset_id)
         project = await get_project(session, project_id)
@@ -60,14 +61,14 @@ async def create_job(project_id: str, dataset_id: str, body: PreviewRequest, req
 
 @router.get("/projects/{project_id}/datasets/{dataset_id}/{job_id}")
 async def scoped_detail(project_id: str, dataset_id: str, job_id: str, request: Request):
-    principal(request, "operator", "reviewer")
+    await principal(request, "operator", "reviewer")
     async with request.app.state.database.session() as session:
         _, job = await scoped_job(session, project_id, dataset_id, job_id)
         return job_view(job)
 
 @router.post("/projects/{project_id}/datasets/{dataset_id}/{job_id}/approve")
 async def approve(project_id: str, dataset_id: str, job_id: str, body: ApprovalRequest, request: Request):
-    reviewer = principal(request, "reviewer")
+    reviewer = await principal(request, "reviewer")
     async with request.app.state.database.transaction() as session:
         await session.execute(text("BEGIN IMMEDIATE"))
         _, job = await scoped_job(session, project_id, dataset_id, job_id)
@@ -78,7 +79,7 @@ async def approve(project_id: str, dataset_id: str, job_id: str, body: ApprovalR
 
 @router.post("/projects/{project_id}/datasets/{dataset_id}/{job_id}/execute")
 async def execute_job(project_id: str, dataset_id: str, job_id: str, request: Request):
-    principal(request, "operator")
+    await principal(request, "operator")
     async with request.app.state.database.transaction() as session:
         await session.execute(text("BEGIN IMMEDIATE"))
         dataset, job = await scoped_job(session, project_id, dataset_id, job_id)
@@ -98,7 +99,7 @@ async def execute_job(project_id: str, dataset_id: str, job_id: str, request: Re
 
 @router.get("/projects/{project_id}/datasets/{dataset_id}")
 async def list_jobs(project_id: str, dataset_id: str, request: Request):
-    principal(request, "operator", "reviewer")
+    await principal(request, "operator", "reviewer")
     async with request.app.state.database.session() as session:
         await scoped_dataset(session, project_id, dataset_id)
         jobs = await session.scalars(select(GovernanceJob).where(GovernanceJob.dataset_id == dataset_id).order_by(GovernanceJob.id).limit(100))
