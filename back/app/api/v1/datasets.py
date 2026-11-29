@@ -67,3 +67,21 @@ async def profile(project_id: str, dataset_id: str, request: Request):
             return await run_in_threadpool(inspect_snapshot, request.app.state.settings.storage.datasets_dir, dataset)
         except (ValueError, OSError):
             raise HTTPException(422, "Snapshot unavailable or invalid") from None
+
+from app.services.semantic_inspection import semantic_inspection, graph_inspection
+
+async def inspect_semantic_resource(project_id, dataset_id, request, operation):
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        try:
+            return await run_in_threadpool(operation, request.app.state.settings.storage.datasets_dir, dataset)
+        except (ValueError, OSError):
+            raise HTTPException(422, "Snapshot unavailable or invalid") from None
+
+@router.get("/{dataset_id}/semantics")
+async def semantics(project_id: str, dataset_id: str, request: Request):
+    return await inspect_semantic_resource(project_id, dataset_id, request, semantic_inspection)
+
+@router.get("/{dataset_id}/context-graph")
+async def context_graph(project_id: str, dataset_id: str, request: Request):
+    return await inspect_semantic_resource(project_id, dataset_id, request, graph_inspection)
