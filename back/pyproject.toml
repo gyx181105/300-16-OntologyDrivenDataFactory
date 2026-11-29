@@ -1,0 +1,86 @@
+
+[project]
+name = "odge"
+version = "0.1.0"
+description = "Ontology-Driven Governance Engine"
+readme = "readme.md"
+requires-python = ">=3.12,<3.13"
+
+dependencies = [
+    # Web API
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+    "python-multipart>=0.0.20,<1",
+
+    # Data validation and configuration
+    "pydantic>=2.10,<3",
+    "pydantic-settings>=2.7,<3",
+    "pyyaml>=6.0,<7",
+
+    # Metadata database
+    "sqlalchemy[asyncio]>=2.0,<3",
+    "aiosqlite>=0.20,<1",
+    "alembic>=1.14,<2",
+
+    # Data processing
+    "duckdb>=1.2,<2",
+    "polars>=1.20,<2",
+    "pyarrow>=19,<30",
+    "openpyxl>=3.1,<4",
+    "numpy>=2.0,<3",
+
+    # HTTP client
+    "httpx>=0.28,<1",
+
+    # Logging
+    "loguru>=0.7,<1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<10",
+    "pytest-asyncio>=0.25,<2",
+    "pytest-cov>=6,<8",
+    "ruff>=0.11,<1",
+    "mypy>=1.15,<2",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "I",
+    "B",
+    "UP",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+addopts = "-v --strict-markers"
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_configs = true
+check_untyped_defs = true
+
+[tool.coverage.run]
+source = ["app", "odge", "infrastructure"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
