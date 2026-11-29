@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query"
 
 import { Toaster } from "sonner"
+import { useTheme } from "@/app/theme-provider"
 
 // ==================================================
 // Application Provider Types
@@ -69,6 +70,7 @@ export function AppProviders({
   children,
 }: AppProvidersProps) {
   const [queryClient] = useState(createQueryClient)
+  const { resolvedTheme } = useTheme()
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -81,7 +83,7 @@ export function AppProviders({
         closeButton
         richColors={false}
         expand={false}
-        theme="light"
+        theme={resolvedTheme}
         toastOptions={{
           style: {
             background: "var(--popover)",
