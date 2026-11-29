@@ -235,7 +235,7 @@ def register_cors(
 
         allow_origins=settings.app.cors_origins,
 
-        allow_credentials=False,
+        allow_credentials=True,
 
         allow_methods=[
             "GET",
@@ -464,9 +464,20 @@ def create_app(
     )
 
     if settings.app.environment != "production":
-        from app.api.v1 import projects, datasets, governance
+        from fastapi import Depends, HTTPException
+        from app.api.v1 import projects, datasets, governance, auth
+
+        async def browser_origin(request: Request):
+            if request.method not in ("GET", "HEAD", "OPTIONS"):
+                origin = request.headers.get("origin")
+                if origin and origin not in settings.app.cors_origins:
+                    raise HTTPException(403, "Origin rejected")
+
+        app.include_router(auth.router, prefix=settings.app.api_prefix,
+                           dependencies=[Depends(browser_origin)])
         for module in (projects, datasets, governance):
-            app.include_router(module.router, prefix=settings.app.api_prefix)
+            app.include_router(module.router, prefix=settings.app.api_prefix,
+                               dependencies=[Depends(browser_origin), Depends(auth.current_user)])
 
     return app
 
