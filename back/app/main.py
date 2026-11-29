@@ -29,6 +29,8 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
+from infrastructure.database.session import DatabaseManager
+from infrastructure.database.bootstrap import bootstrap
 
 from app.core.config import (
     Settings,
@@ -71,9 +73,15 @@ async def lifespan(
 
     log = get_logger("application")
 
+    database = None
     try:
 
         log.info("ODGE application starting")
+        if settings.app.environment != "production":
+            database = DatabaseManager(settings)
+            await database.initialize()
+            await bootstrap(database)
+            app.state.database = database
 
         # ----------------------------------------------------
         # 后续资源初始化位置
@@ -114,6 +122,8 @@ async def lifespan(
 
         log.info("ODGE application stopped")
 
+        if database is not None:
+            await database.close()
         shutdown_logging()
 
 
@@ -452,6 +462,11 @@ def create_app(
         api_router,
         prefix=settings.app.api_prefix,
     )
+
+    if settings.app.environment != "production":
+        from app.api.v1 import projects, datasets, governance
+        for module in (projects, datasets, governance):
+            app.include_router(module.router, prefix=settings.app.api_prefix)
 
     return app
 
