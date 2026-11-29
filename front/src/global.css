@@ -1,0 +1,555 @@
+
+@import "tailwindcss";
+
+/* ==================================================
+   ODGE DESIGN SYSTEM
+   Version: 0.1.0
+   ================================================== */
+
+
+/* ==================================================
+   01. DARK MODE VARIANT
+   ================================================== */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+
+/* ==================================================
+   02. TAILWIND THEME MAPPING
+   ================================================== */
+
+@theme inline {
+  /* Typography */
+
+  --font-sans:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Inter",
+    "PingFang SC",
+    "Microsoft YaHei",
+    system-ui,
+    sans-serif;
+
+  --font-mono:
+    "SF Mono",
+    "JetBrains Mono",
+    "Menlo",
+    "Consolas",
+    monospace;
+
+  /* Radius */
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Core Colors */
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Brand */
+
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+
+  /* Semantic Status */
+
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-muted: var(--success-muted);
+
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-muted: var(--warning-muted);
+
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-danger-muted: var(--danger-muted);
+
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-muted: var(--info-muted);
+
+  /* Sidebar */
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground:
+    var(--sidebar-primary-foreground);
+
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground:
+    var(--sidebar-accent-foreground);
+
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Data Visualization */
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+
+
+/* ==================================================
+   03. LIGHT THEME
+   ================================================== */
+
+:root {
+  color-scheme: light;
+
+  --radius: 0.5rem;
+
+  /* Core */
+
+  --background: #ffffff;
+  --foreground: #18181b;
+
+  --card: #ffffff;
+  --card-foreground: #18181b;
+
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+
+  --secondary: #f4f4f5;
+  --secondary-foreground: #27272a;
+
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #71717a;
+
+  /* Brand */
+
+  --brand: #b4232d;
+  --brand-foreground: #ffffff;
+
+  /* Semantic Status */
+
+  --success: #16794b;
+  --success-foreground: #ffffff;
+  --success-muted: #edf7f0;
+
+  --warning: #946200;
+  --warning-foreground: #ffffff;
+  --warning-muted: #fff7e6;
+
+  --danger: #b4232d;
+  --danger-foreground: #ffffff;
+  --danger-muted: #fef0f0;
+
+  --info: #315f9b;
+  --info-foreground: #ffffff;
+  --info-muted: #eff5fc;
+
+  /* Sidebar */
+
+  --sidebar: #fafafa;
+  --sidebar-foreground: #3f3f46;
+
+  --sidebar-primary: #18181b;
+  --sidebar-primary-foreground: #ffffff;
+
+  --sidebar-accent: #eeeeef;
+  --sidebar-accent-foreground: #18181b;
+
+  --sidebar-border: #e4e4e7;
+  --sidebar-ring: #71717a;
+
+  /* Charts */
+
+  --chart-1: #52525b;
+  --chart-2: #527da3;
+  --chart-3: #54876e;
+  --chart-4: #b18a4b;
+  --chart-5: #b4232d;
+
+  /* Workspace Dimensions */
+
+  --sidebar-width: 240px;
+  --sidebar-collapsed-width: 56px;
+  --header-height: 52px;
+  --statusbar-height: 28px;
+  --inspector-width: 320px;
+
+  /* Shadows */
+
+  --shadow-panel:
+    0 1px 2px rgb(0 0 0 / 0.04);
+
+  --shadow-floating:
+    0 4px 16px rgb(0 0 0 / 0.08);
+
+  /* Scrollbar */
+
+  --scrollbar-thumb: #d4d4d8;
+  --scrollbar-thumb-hover: #a1a1aa;
+}
+
+
+/* ==================================================
+   04. DARK THEME
+   ================================================== */
+
+.dark {
+  color-scheme: dark;
+
+  --background: #141416;
+  --foreground: #f4f4f5;
+
+  --card: #1b1b1e;
+  --card-foreground: #f4f4f5;
+
+  --popover: #202023;
+  --popover-foreground: #f4f4f5;
+
+  --primary: #f4f4f5;
+  --primary-foreground: #18181b;
+
+  --secondary: #27272a;
+  --secondary-foreground: #e4e4e7;
+
+  --muted: #27272a;
+  --muted-foreground: #a1a1aa;
+
+  --accent: #2c2c30;
+  --accent-foreground: #fafafa;
+
+  --destructive: #e05260;
+  --destructive-foreground: #18181b;
+
+  --border: #303036;
+  --input: #414147;
+  --ring: #a1a1aa;
+
+  /* Brand */
+
+  --brand: #e05260;
+  --brand-foreground: #18181b;
+
+  /* Semantic Status */
+
+  --success: #6ac89a;
+  --success-foreground: #141416;
+  --success-muted: #192e25;
+
+  --warning: #e5b75f;
+  --warning-foreground: #141416;
+  --warning-muted: #332b1d;
+
+  --danger: #ef7782;
+  --danger-foreground: #141416;
+  --danger-muted: #352126;
+
+  --info: #8cb6e6;
+  --info-foreground: #141416;
+  --info-muted: #202d3d;
+
+  /* Sidebar */
+
+  --sidebar: #19191c;
+  --sidebar-foreground: #d4d4d8;
+
+  --sidebar-primary: #f4f4f5;
+  --sidebar-primary-foreground: #18181b;
+
+  --sidebar-accent: #29292d;
+  --sidebar-accent-foreground: #fafafa;
+
+  --sidebar-border: #303036;
+  --sidebar-ring: #a1a1aa;
+
+  /* Charts */
+
+  --chart-1: #a1a1aa;
+  --chart-2: #83a9cf;
+  --chart-3: #79b79a;
+  --chart-4: #d4ae71;
+  --chart-5: #e05260;
+
+  /* Shadows */
+
+  --shadow-panel:
+    0 1px 2px rgb(0 0 0 / 0.2);
+
+  --shadow-floating:
+    0 4px 16px rgb(0 0 0 / 0.3);
+
+  /* Scrollbar */
+
+  --scrollbar-thumb: #414147;
+  --scrollbar-thumb-hover: #62626a;
+}
+
+
+/* ==================================================
+   05. GLOBAL BASE STYLES
+   ================================================== */
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    min-width: 320px;
+    min-height: 100%;
+    font-size: 14px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+
+    font-weight: 400;
+    line-height: 1.5;
+
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+
+    text-rendering: optimizeLegibility;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--info-muted);
+    color: var(--foreground);
+  }
+
+  code,
+  pre,
+  kbd,
+  samp {
+    @apply font-mono;
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+
+/* ==================================================
+   06. SCROLLBAR
+   ================================================== */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+
+/* ==================================================
+   07. WORKSPACE UTILITIES
+   ================================================== */
+
+@layer utilities {
+  .workspace-scroll {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .workspace-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .workspace-divider {
+    border-color: var(--border);
+  }
+
+  .numeric {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .data-value {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.857rem;
+  }
+
+  .section-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--muted-foreground);
+    text-transform: uppercase;
+  }
+
+  .truncate-cell {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .floating-panel {
+    background: var(--popover);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-floating);
+  }
+}
+
+
+/* ==================================================
+   08. DATA TABLE BASE
+   ================================================== */
+
+@layer components {
+  .odge-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.9286rem;
+    text-align: left;
+  }
+
+  .odge-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+
+    height: 36px;
+    padding: 0 12px;
+
+    background: var(--muted);
+    color: var(--muted-foreground);
+
+    font-size: 0.857rem;
+    font-weight: 500;
+    white-space: nowrap;
+
+    border-bottom: 1px solid var(--border);
+  }
+
+  .odge-table tbody td {
+    height: 36px;
+    padding: 6px 12px;
+
+    vertical-align: middle;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .odge-table tbody tr:hover {
+    background: var(--accent);
+  }
+
+  .odge-table tbody tr[data-selected="true"] {
+    background: var(--info-muted);
+  }
+
+  .odge-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+
+/* ==================================================
+   09. REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

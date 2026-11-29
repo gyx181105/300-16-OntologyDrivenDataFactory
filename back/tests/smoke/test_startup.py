@@ -73,7 +73,7 @@ def test_settings(tmp_path: Path) -> Settings:
             port=8000,
             api_prefix="/api/v1",
             cors_origins=[
-                "http://localhost:5173",
+                "http://localhost:3316",
             ],
         ),
 
@@ -520,7 +520,7 @@ def test_allowed_cors_origin(client: TestClient) -> None:
     response = client.options(
         "/health",
         headers={
-            "Origin": "http://localhost:5173",
+            "Origin": "http://localhost:3316",
             "Access-Control-Request-Method": "GET",
         },
     )
@@ -529,7 +529,7 @@ def test_allowed_cors_origin(client: TestClient) -> None:
 
     assert (
         response.headers["access-control-allow-origin"]
-        == "http://localhost:5173"
+        == "http://localhost:3316"
     )
 
 

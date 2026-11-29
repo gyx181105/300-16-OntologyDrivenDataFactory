@@ -55,8 +55,8 @@ class AppConfig(BaseModel):
 
     cors_origins: list[str] = Field(
         default_factory=lambda: [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
+            "http://localhost:3316",
+            "http://127.0.0.1:3316",
         ]
     )
 
