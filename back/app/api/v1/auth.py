@@ -28,7 +28,7 @@ class Login(BaseModel):
     username: str = Field(min_length=1,max_length=80)
     password: str = Field(min_length=1,max_length=256)
 
-async def current_user(request):
+async def current_user(request: Request):
     token = request.cookies.get(COOKIE)
     if not token or len(token)>128:
         raise HTTPException(401,"Login required")
