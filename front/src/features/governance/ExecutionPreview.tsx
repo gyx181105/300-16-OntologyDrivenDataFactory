@@ -1,0 +1,4 @@
+import type { PlanPreview } from "@/types/gir"
+export function ExecutionPreview({preview}:{preview:PlanPreview}){
+ return <section className="space-y-2 rounded border p-3"><h2 className="text-sm font-medium">执行前预览 · 未运行</h2><p className="text-xs text-muted-foreground">以下为 GIR 规则，不是执行结果或生成 SQL。</p><div className="max-h-80 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th>字段</th><th>算子</th><th>参数</th></tr></thead><tbody>{preview.plan.rules.map(r=><tr key={r.rule_id} className="border-t"><td className="p-2 break-all">{r.operator.field}</td><td>{r.operator.op}</td><td>{r.operator.op==="NORMALIZE"?r.operator.mode:r.operator.check}</td></tr>)}</tbody></table></div><details><summary className="text-sm">GIR JSON</summary><pre className="whitespace-pre-wrap break-all text-xs">{JSON.stringify(preview.plan,null,2)}</pre></details></section>
+}
