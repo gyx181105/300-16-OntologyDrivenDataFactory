@@ -31,6 +31,8 @@ import {
     } from "lucide-react"
     
     import { AppLayout } from "@/layouts/AppLayout"
+import { MetadataPage } from "@/features/metadata/MetadataPage"
+import { ProfilingPage } from "@/features/profiling/ProfilingPage"
 import { DashboardPage } from "@/features/dashboard/DashboardPage"
 import { ProjectsPage } from "@/features/projects/ProjectsPage"
 import { DatasetsPage } from "@/features/datasets/DatasetsPage"
@@ -449,14 +451,14 @@ import { DatasetsPage } from "@/features/datasets/DatasetsPage"
           return {
             id: route.id,
             index: true,
-            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : <RoutePlaceholder route={route} />,
+            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : <RoutePlaceholder route={route} />,
           }
         }
     
         return {
           id: route.id,
           path: route.path.slice(1),
-          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : <RoutePlaceholder route={route} />,
+          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : <RoutePlaceholder route={route} />,
         }
       }
     )
