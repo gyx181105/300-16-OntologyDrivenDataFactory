@@ -2,7 +2,6 @@
 import {
       createBrowserRouter,
       Link,
-      Outlet,
       type RouteObject,
     } from "react-router-dom"
     
@@ -31,6 +30,8 @@ import {
       type LucideIcon,
     } from "lucide-react"
     
+    import { AppLayout } from "@/layouts/AppLayout"
+
     // ==================================================
     // Route Types
     // ==================================================
@@ -404,13 +405,11 @@ import {
       )
     }
     
-    function RootOutlet() {
-      return <Outlet />
-    }
+
     
     function NotFoundPage() {
       return (
-        <main className="flex min-h-[400px] flex-col items-center justify-center gap-4 px-6 text-center">
+        <section className="flex min-h-[400px] flex-col items-center justify-center gap-4 px-6 text-center">
           <p className="font-mono text-sm text-muted-foreground">
             ERROR / 404
           </p>
@@ -433,7 +432,7 @@ import {
             />
             返回工作台
           </Link>
-        </main>
+        </section>
       )
     }
     
@@ -473,7 +472,7 @@ import {
       {
         id: "root",
         path: "/",
-        element: <RootOutlet />,
+        element: <AppLayout />,
         children,
       },
     ])
