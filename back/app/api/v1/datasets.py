@@ -24,7 +24,7 @@ async def upload(project_id: str, request: Request, file: UploadFile = File(...)
         async with request.app.state.database.transaction() as session:
             if not await get_project(session, project_id):
                 raise HTTPException(404, "Project not found")
-            d = await import_csv(session, request.app.state.settings.storage.datasets,
+            d = await import_csv(session, request.app.state.settings.storage.datasets_dir,
                                  project_id, name, payload)
             return view(d)
     except (ValueError, csv.Error):
