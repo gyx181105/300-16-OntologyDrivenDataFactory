@@ -477,7 +477,7 @@ def create_app(
                            dependencies=[Depends(browser_origin)])
         for module in (projects, datasets, governance):
             app.include_router(module.router, prefix=settings.app.api_prefix,
-                               dependencies=[Depends(browser_origin), Depends(auth.current_user)])
+                               dependencies=[Depends(browser_origin), Depends(auth.active_user)])
 
     return app
 
