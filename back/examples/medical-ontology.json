@@ -1,0 +1,46 @@
+{
+  "ontology_id": "medical",
+  "version": "0.1.0",
+  "concepts": [
+    {
+      "concept_id": "medical.patient_id",
+      "label": "患者编号",
+      "aliases": [
+        "patient_id",
+        "pat_id"
+      ],
+      "semantic_type": "person_identifier",
+      "physical_types": [
+        "string",
+        "integer"
+      ]
+    },
+    {
+      "concept_id": "medical.afp",
+      "label": "甲胎蛋白",
+      "aliases": [
+        "afp",
+        "AFP_VAL"
+      ],
+      "semantic_type": "lab_measurement",
+      "physical_types": [
+        "decimal",
+        "integer"
+      ]
+    },
+    {
+      "concept_id": "medical.admission",
+      "label": "入院时间",
+      "aliases": [
+        "admission_time",
+        "admission_date"
+      ],
+      "semantic_type": "admission_time",
+      "physical_types": [
+        "date",
+        "datetime",
+        "string"
+      ]
+    }
+  ]
+}
