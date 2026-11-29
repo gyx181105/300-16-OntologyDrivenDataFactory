@@ -14,7 +14,9 @@ async def detail(job_id: str, request: Request):
         return {"id":job.id,"dataset_id":job.dataset_id,"status":job.status,
                 "report":json.loads(job.result_json) if job.result_json else None}
 
-from sqlalchemy import text
+from sqlalchemy import text, select
+from app.models.job import GovernanceJob
+from app.services.publishing import publish_result
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from app.core.governance_auth import principal
@@ -85,7 +87,19 @@ async def execute_job(project_id: str, dataset_id: str, job_id: str, request: Re
             raise HTTPException(409, "Approved job required")
         try:
             table = await run_in_threadpool(load_snapshot, request.app.state.settings.storage.datasets_dir, dataset)
-            await run_in_threadpool(run_job, job, dataset, table, review)
+            result = await run_in_threadpool(run_job, job, dataset, table, review)
+            manifest = await run_in_threadpool(publish_result, request.app.state.settings.storage.datasets_dir, job.id, result)
+            report = json.loads(job.result_json)
+            report["lineage"] = manifest
+            job.result_json = json.dumps(report)
         except (ValueError, OSError, PermissionError):
             raise HTTPException(422, "Execution rejected") from None
         return job_view(job)
+
+@router.get("/projects/{project_id}/datasets/{dataset_id}")
+async def list_jobs(project_id: str, dataset_id: str, request: Request):
+    principal(request, "operator", "reviewer")
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session, project_id, dataset_id)
+        jobs = await session.scalars(select(GovernanceJob).where(GovernanceJob.dataset_id == dataset_id).order_by(GovernanceJob.id).limit(100))
+        return [job_view(job) for job in jobs]
