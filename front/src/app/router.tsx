@@ -31,6 +31,9 @@ import {
     } from "lucide-react"
     
     import { AppLayout } from "@/layouts/AppLayout"
+import { DashboardPage } from "@/features/dashboard/DashboardPage"
+import { ProjectsPage } from "@/features/projects/ProjectsPage"
+import { DatasetsPage } from "@/features/datasets/DatasetsPage"
 
     // ==================================================
     // Route Types
@@ -446,14 +449,14 @@ import {
           return {
             id: route.id,
             index: true,
-            element: <RoutePlaceholder route={route} />,
+            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : <RoutePlaceholder route={route} />,
           }
         }
     
         return {
           id: route.id,
           path: route.path.slice(1),
-          element: <RoutePlaceholder route={route} />,
+          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : <RoutePlaceholder route={route} />,
         }
       }
     )
