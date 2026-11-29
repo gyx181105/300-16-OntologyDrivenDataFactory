@@ -1,3 +1,4 @@
+import { AuthGate } from "@/features/auth/AuthGate"
 import { RouterProvider } from "react-router-dom"
 import { AppProviders } from "@/app/providers"
 import { ThemeProvider } from "@/app/theme-provider"
@@ -7,7 +8,7 @@ export default function App() {
   return (
     <ThemeProvider>
       <AppProviders>
-        <RouterProvider router={router} />
+        <AuthGate><RouterProvider router={router} /></AuthGate>
       </AppProviders>
     </ThemeProvider>
   )
