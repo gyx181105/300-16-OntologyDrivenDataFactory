@@ -31,3 +31,39 @@ async def upload(project_id: str, request: Request, file: UploadFile = File(...)
         raise HTTPException(422, "Invalid CSV or import budget exceeded") from None
     finally:
         await file.close()
+
+from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
+from app.models.dataset import Dataset
+from app.models.source import DataSource
+from app.models.metadata import FieldMetadata
+from app.services.inspection import inspect_snapshot
+
+async def scoped_dataset(session, project_id, dataset_id):
+    if not await get_project(session, project_id):
+        raise HTTPException(404, "Project not found")
+    query = select(Dataset).join(DataSource, Dataset.source_id == DataSource.id).where(
+        Dataset.id == dataset_id, DataSource.project_id == project_id,
+        Dataset.deleted_at.is_(None), DataSource.deleted_at.is_(None))
+    dataset = await session.scalar(query)
+    if dataset is None:
+        raise HTTPException(404, "Dataset not found")
+    return dataset
+
+@router.get("/{dataset_id}/fields")
+async def fields(project_id: str, dataset_id: str, request: Request):
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session, project_id, dataset_id)
+        query = select(FieldMetadata).where(FieldMetadata.dataset_id == dataset_id).order_by(FieldMetadata.ordinal)
+        return [{"id": f.id, "ordinal": f.ordinal, "physical_name": f.physical_name,
+                 "physical_type": f.physical_type, "description": f.description, "nullable": f.nullable}
+                for f in (await session.scalars(query)).all()]
+
+@router.get("/{dataset_id}/profile")
+async def profile(project_id: str, dataset_id: str, request: Request):
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        try:
+            return await run_in_threadpool(inspect_snapshot, request.app.state.settings.storage.datasets_dir, dataset)
+        except (ValueError, OSError):
+            raise HTTPException(422, "Snapshot unavailable or invalid") from None
