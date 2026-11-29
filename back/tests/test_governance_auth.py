@@ -1,22 +1,21 @@
 import pytest
 from fastapi import HTTPException
-from starlette.requests import Request
-from app.core.governance_auth import principal
+from app.core import governance_auth
+from app.api.v1.auth import hasher, verify, digest
 
-def request(token):
-    return Request({"type":"http","headers":[(b"authorization", ("Bearer "+token).encode())]})
-
-def test_governance_roles(monkeypatch):
-    monkeypatch.setenv("ODGE_GOV_OPERATOR_TOKEN", "a"*40)
-    monkeypatch.setenv("ODGE_GOV_REVIEWER_TOKEN", "b"*40)
-    assert principal(request("a"*40), "operator") == "operator"
+@pytest.mark.asyncio
+async def test_governance_roles(monkeypatch):
+    async def user(request):
+        return {"id":"operator-1","role":"operator"}
+    monkeypatch.setattr(governance_auth,"current_user",user)
+    assert await governance_auth.principal(None,"operator") == "operator-1"
     with pytest.raises(HTTPException) as exc:
-        principal(request("a"*40), "reviewer")
+        await governance_auth.principal(None,"reviewer")
     assert exc.value.status_code == 403
-    with pytest.raises(HTTPException) as exc:
-        principal(request("invalid"), "operator")
-    assert exc.value.status_code == 401
-    monkeypatch.setenv("ODGE_GOV_REVIEWER_TOKEN", "a"*40)
-    with pytest.raises(HTTPException) as exc:
-        principal(request("a"*40), "operator")
-    assert exc.value.status_code == 503
+
+def test_password_hash():
+    encoded=hasher.hash("synthetic-password")
+    assert encoded.startswith("$argon2id$")
+    assert verify(encoded,"synthetic-password")
+    assert not verify(encoded,"wrong")
+    assert digest("session") != "session"
