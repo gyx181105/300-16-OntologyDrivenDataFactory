@@ -115,3 +115,22 @@ async def alignment(project_id: str, dataset_id: str, request: Request):
             return await run_in_threadpool(align_snapshot, request.app.state.settings.storage.datasets_dir, dataset, snapshot)
         except (ValueError, OSError):
             raise HTTPException(422, "Alignment failed or snapshot invalid") from None
+
+from pydantic import BaseModel, ConfigDict, Field
+from odge.planner.models import FieldPolicy
+from app.services.governance_preview import preview_plan
+
+class PreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    policies: dict[str, FieldPolicy] = Field(min_length=1, max_length=15400)
+
+@router.post("/{dataset_id}/governance-preview")
+async def governance_preview(project_id: str, dataset_id: str, body: PreviewRequest, request: Request):
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        project = await get_project(session, project_id)
+        snapshot = await project_ontology(request, project)
+        try:
+            return await run_in_threadpool(preview_plan, request.app.state.settings.storage.datasets_dir, dataset, snapshot, body.policies)
+        except (ValueError, OSError):
+            raise HTTPException(422, "Invalid policies, mapping or snapshot") from None
