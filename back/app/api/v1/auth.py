@@ -69,7 +69,7 @@ async def logout(request: Request,response: Response):
 
 class Registration(Login):
     username: str = Field(min_length=3,max_length=80,pattern=r"^[a-zA-Z0-9_.-]+$")
-    password: str = Field(min_length=12,max_length=256)
+    password: str = Field(min_length=1,max_length=256)
 
 @router.post("/register",status_code=201)
 async def register(body: Registration, request: Request):
