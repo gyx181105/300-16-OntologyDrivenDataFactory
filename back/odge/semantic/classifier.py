@@ -2,6 +2,7 @@
 from collections.abc import Mapping
 from odge.profiling.models import FieldProfile
 from .encoder import normalize
+from .dimensions import describe
 from .models import SemanticCandidate, SemanticResult
 from .type_system import DEFAULT_TYPES, SemanticType, TypeDefinition
 from .unknown_detection import decide
@@ -41,4 +42,5 @@ class SemanticClassifier:
         candidates.sort(key=lambda c: (-c.score, c.kind.value))
         kind, reason = decide(candidates, threshold=self.threshold, margin=self.margin)
         return SemanticResult(ordinal=field.ordinal, name=field.name, kind=kind,
-                              candidates=candidates[:self.top_k], review_required=True, reason=reason)
+                              candidates=candidates[:self.top_k], review_required=True, reason=reason,
+                              descriptor=describe(field, kind))
