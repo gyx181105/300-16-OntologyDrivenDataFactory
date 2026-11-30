@@ -96,7 +96,7 @@ def inspect_cognitive(root,dataset,snapshot,project_id,records,offset,limit):
                 field=FieldDocument(field_id=f"f{f.ordinal}",name=f.name,
                     physical_type=f.inferred_type,initial_semantic=recognized.kind)
                 result=engine.inspect(scope=scope,snapshot=snapshot,snapshot_id=dataset.id,
-                    field=field,reviewed_records=records,reasoning_enabled=reasoning,profile_evidence=profile_support(snapshot,f,recognized,context.get(f.ordinal,{})))
+                    field=field,reviewed_records=records,reasoning_enabled=reasoning,semantic_recognition=recognized,profile_evidence=profile_support(snapshot,f,recognized,context.get(f.ordinal,{})))
                 fields.append({"name":f.name,"sir":result,"elapsed_seconds":time.perf_counter()-field_started})
             telemetry=delta(before,gateway.observation_snapshot())
             telemetry["stages"]={"profiling":profile_elapsed,"context":context_elapsed,"index":index_elapsed,
@@ -129,7 +129,7 @@ def profile_support(snapshot, field, recognized, context):
     candidate=next((x for x in recognized.candidates if x.kind==recognized.kind),None)
     if candidate is None:
         return []
-    pattern=candidate.evidence.get("pattern",0)
+    pattern=candidate.evidence.get("effective_pattern",0)
     physical=candidate.evidence.get("physical",0)
     output=[]
     for concept in snapshot.concepts:
@@ -137,6 +137,6 @@ def profile_support(snapshot, field, recognized, context):
             continue
         if pattern >= .95 and physical == 1:
             output.append(Evidence(concept_id=concept.concept_id,channel="profile",
-                support=pattern,source="pattern_and_physical"))
+                support=pattern,source="effective_pattern_and_physical"))
         # 同名上下文依赖词法信号，暂不作为独立仲裁支持。
     return output
