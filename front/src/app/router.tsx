@@ -1,3 +1,4 @@
+import { AssetPage } from "@/features/assets/AssetPage"
 import { GirV2Page } from "@/features/governance/GirV2Page"
 import { EvolutionPage } from "@/features/evolution/EvolutionPage"
 
@@ -305,12 +306,12 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
       {
         id: "exports",
         path: "/exports",
-        title: "数据发布",
+        title: "数据资产中心",
         titleEn: "Data Publishing",
         description: "发布治理后的高质量数据集",
         group: "quality",
         icon: PackageCheck,
-        status: "planned",
+        status: "partial",
       },
       {
         id: "evolution",
@@ -473,14 +474,14 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
           return {
             id: route.id,
             index: true,
-            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
+            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
           }
         }
     
         return {
           id: route.id,
           path: route.path.slice(1),
-          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
+          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
         }
       }
     )
