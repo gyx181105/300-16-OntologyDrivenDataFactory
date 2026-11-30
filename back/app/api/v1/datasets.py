@@ -482,3 +482,32 @@ async def list_assets(project_id:str,dataset_id:str,request:Request):
             DataAssetV2.job_id==GovernanceJobV2.id).where(GovernanceJobV2.dataset_id==dataset_id)
             .order_by(DataAssetV2.created_at.desc(),DataAssetV2.id.desc()).limit(100))
         return [asset_view(a) for a in rows]
+
+
+from app.services.cognitive_inspection import inspect_cognitive
+
+class CognitiveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    offset: int = Field(default=0,ge=0,le=15400)
+    limit: int = Field(default=5,ge=1,le=10)
+
+@router.post("/{dataset_id}/cognitive-v2")
+async def cognitive_v2(project_id:str,dataset_id:str,body:CognitiveRequest,request:Request):
+    actor=await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.session() as session:
+        dataset=await scoped_dataset(session,project_id,dataset_id)
+        snapshot=await project_ontology(request,await get_project(session,project_id))
+        records=await project_feedback(session,project_id)
+    try:
+        return await run_in_threadpool(inspect_cognitive,request.app.state.settings.storage.datasets_dir,
+            dataset,snapshot,project_id,records,body.offset,body.limit)
+    except PermissionError:
+        raise HTTPException(403,"Local embedding and reranker required") from None
+    except BlockingIOError:
+        raise HTTPException(409,"Cognitive engine busy") from None
+    except ValueError:
+        raise HTTPException(422,"Cognitive inspection budget or input invalid") from None
+    except Exception:
+        raise HTTPException(503,"Local model inspection unavailable") from None
