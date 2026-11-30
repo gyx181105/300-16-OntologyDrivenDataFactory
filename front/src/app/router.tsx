@@ -1,3 +1,4 @@
+import { CognitivePage } from "@/features/semantics/CognitivePage"
 import { AssetPage } from "@/features/assets/AssetPage"
 import { GirV2Page } from "@/features/governance/GirV2Page"
 import { EvolutionPage } from "@/features/evolution/EvolutionPage"
@@ -209,6 +210,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         icon: BrainCircuit,
         status: "partial",
       },
+      { id: "cognitive-v2", path: "/cognitive-v2", title: "智能语义工作台", titleEn: "HEAE 2.0", description: "多证据语义仲裁", group: "intelligence", icon: BrainCircuit, status: "partial" },
       {
         id: "ontology",
         path: "/ontology",
@@ -474,14 +476,14 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
           return {
             id: route.id,
             index: true,
-            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
+            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "cognitive-v2" ? <CognitivePage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
           }
         }
     
         return {
           id: route.id,
           path: route.path.slice(1),
-          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
+          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "cognitive-v2" ? <CognitivePage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
         }
       }
     )
