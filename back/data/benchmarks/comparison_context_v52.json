@@ -1,0 +1,1320 @@
+{
+  "benchmark_version": "context-benchmark-0.1.0",
+  "synthetic": true,
+  "model": "deepseek-chat",
+  "experiment": {
+    "live_api": true,
+    "table_count": 8,
+    "target_fields": 16,
+    "variants": [
+      "v51_field_only",
+      "v52_full"
+    ],
+    "batch_size": 8,
+    "estimated_requests": 16,
+    "raw_sample_values_sent": false,
+    "memory_enabled": false,
+    "embedding_enabled": false
+  },
+  "variants": {
+    "v51_field_only": {
+      "metrics": {
+        "total_fields": 16,
+        "positive_fields": 3,
+        "negative_fields": 13,
+        "tp": 0,
+        "fp": 0,
+        "fn": 3,
+        "tn": 13,
+        "semantic_accuracy": 0.625,
+        "mapping_accuracy": 0.0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "recall_at_5": 0.0,
+        "negative_false_mapping_rate": 0.0,
+        "coverage": 0.0,
+        "abstention_rate": 1.0,
+        "selective_risk": null,
+        "status_distribution": {
+          "unmapped": 16
+        }
+      },
+      "error_analysis": {
+        "semantic_errors": {
+          "count": 6,
+          "fields": [
+            "ID",
+            "VALUE",
+            "TIME",
+            "TIME",
+            "VALUE",
+            "VALUE"
+          ]
+        },
+        "retrieval_misses": {
+          "count": 3,
+          "fields": [
+            "ID",
+            "TIME",
+            "VALUE"
+          ]
+        },
+        "decision_misses": {
+          "count": 0,
+          "fields": []
+        },
+        "wrong_mappings": {
+          "count": 0,
+          "fields": []
+        },
+        "negative_false_mappings": {
+          "count": 0,
+          "fields": []
+        }
+      },
+      "statistics": {
+        "llm_semantic_only": 12,
+        "llm_missing": 4
+      },
+      "validation_rejections": {
+        "semantic_high_uncertainty": 4
+      },
+      "performance": {
+        "elapsed_seconds": 13.987340125000628,
+        "request_input_bytes": []
+      },
+      "cases": [
+        {
+          "table": "patient_master",
+          "field": "ID",
+          "expected_semantic": "person_identifier",
+          "semantic": "identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为ID，是通用业务标识符"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中仅有患者编号概念，无法确认该ID即患者编号，不能随意等价"
+              }
+            }
+          }
+        },
+        {
+          "table": "patient_master",
+          "field": "NAME",
+          "expected_semantic": "person_name",
+          "semantic": "person_name",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f1",
+            "field_name": "NAME",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "person_name",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f1",
+              "semantic": {
+                "semantic_type": "person_name",
+                "uncertainty": "low",
+                "reason": "字段名为NAME，表示人员姓名"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中没有姓名相关概念"
+              }
+            }
+          }
+        },
+        {
+          "table": "lab_result",
+          "field": "ID",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为ID，是通用业务标识符"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中仅有患者编号概念，该字段未明确为患者标识，不能等价映射"
+              }
+            }
+          }
+        },
+        {
+          "table": "lab_result",
+          "field": "VALUE",
+          "expected_semantic": "lab_measurement",
+          "semantic": "measurement",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f4",
+            "field_name": "VALUE",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "measurement",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f4",
+              "semantic": {
+                "semantic_type": "measurement",
+                "uncertainty": "medium",
+                "reason": "字段名为VALUE，表示测量值，但未指明具体检测项目"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中仅有甲胎蛋白检验值概念，该字段未明确为AFP，不能等价映射"
+              }
+            }
+          }
+        },
+        {
+          "table": "hospital_admission",
+          "field": "ID",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为 ID，是通用业务标识符"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中仅有患者编号概念，无法确认该 ID 属于患者实体，不能随意等价"
+              }
+            }
+          }
+        },
+        {
+          "table": "hospital_admission",
+          "field": "TIME",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f4",
+            "field_name": "TIME",
+            "decision_reason": "semantic_channel_rejected",
+            "semantic_type": "unknown",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f4",
+              "semantic": {
+                "semantic_type": "unknown",
+                "uncertainty": "high",
+                "reason": "semantic_high_uncertainty"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "语义不明确，无法映射到入院时间等具体本体概念"
+              }
+            }
+          }
+        },
+        {
+          "table": "hospital_discharge",
+          "field": "ID",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为 ID，是通用业务标识符"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中仅有患者编号概念，无法确认该 ID 特指患者编号，不能随意等价"
+              }
+            }
+          }
+        },
+        {
+          "table": "hospital_discharge",
+          "field": "TIME",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f3",
+            "field_name": "TIME",
+            "decision_reason": "semantic_channel_rejected",
+            "semantic_type": "unknown",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f3",
+              "semantic": {
+                "semantic_type": "unknown",
+                "uncertainty": "high",
+                "reason": "semantic_high_uncertainty"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "语义不明确，无法映射到入院时间等具体本体概念"
+              }
+            }
+          }
+        },
+        {
+          "table": "afp_lab_result",
+          "field": "VALUE",
+          "expected_semantic": "lab_measurement",
+          "semantic": "measurement",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f2",
+            "field_name": "VALUE",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "measurement",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f2",
+              "semantic": {
+                "semantic_type": "measurement",
+                "uncertainty": "medium",
+                "reason": "字段名为 VALUE，物理类型为 decimal，表示测量值，但未指明具体测量项目"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中仅有具体检验指标 AFP，没有与通用测量值语义等价的概念"
+              }
+            }
+          }
+        },
+        {
+          "table": "afp_lab_result",
+          "field": "AFP_STATUS",
+          "expected_semantic": "category",
+          "semantic": "category",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f4",
+            "field_name": "AFP_STATUS",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "category",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f4",
+              "semantic": {
+                "semantic_type": "category",
+                "uncertainty": "medium",
+                "reason": "字段名包含 status，物理类型为 string，表示 AFP 相关状态或类别"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中没有 AFP 状态或类别概念，不能与 AFP 检验值概念等价"
+              }
+            }
+          }
+        },
+        {
+          "table": "billing_order",
+          "field": "ID",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为 ID，是通用业务标识符"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中仅有患者编号概念，无法确认该 ID 属于患者实体，不能随意等价"
+              }
+            }
+          }
+        },
+        {
+          "table": "billing_order",
+          "field": "VALUE",
+          "expected_semantic": "amount",
+          "semantic": "measurement",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f3",
+            "field_name": "VALUE",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "measurement",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f3",
+              "semantic": {
+                "semantic_type": "measurement",
+                "uncertainty": "medium",
+                "reason": "字段名为 VALUE，表示测量值，但未指明具体检测项目"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中仅有甲胎蛋白检验值概念，无法确认该测量值即 AFP，不能随意等价"
+              }
+            }
+          }
+        },
+        {
+          "table": "equipment_registry",
+          "field": "ID",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为 ID，是通用业务标识符"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中仅有患者编号概念，无法确认该 ID 属于患者实体，不能随意等价"
+              }
+            }
+          }
+        },
+        {
+          "table": "equipment_registry",
+          "field": "STATUS",
+          "expected_semantic": "category",
+          "semantic": "category",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f3",
+            "field_name": "STATUS",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "category",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f3",
+              "semantic": {
+                "semantic_type": "category",
+                "uncertainty": "low",
+                "reason": "字段名为 STATUS，表示状态类别"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体中没有语义等价的状态概念"
+              }
+            }
+          }
+        },
+        {
+          "table": "legacy_table",
+          "field": "F001",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "F001",
+            "decision_reason": "semantic_channel_rejected",
+            "semantic_type": "unknown",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "unknown",
+                "uncertainty": "high",
+                "reason": "semantic_high_uncertainty"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "没有语义等价的本体概念"
+              }
+            }
+          }
+        },
+        {
+          "table": "legacy_table",
+          "field": "F002",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f1",
+            "field_name": "F002",
+            "decision_reason": "semantic_channel_rejected",
+            "semantic_type": "unknown",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f1",
+              "semantic": {
+                "semantic_type": "unknown",
+                "uncertainty": "high",
+                "reason": "semantic_high_uncertainty"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "没有语义等价的本体概念"
+              }
+            }
+          }
+        }
+      ],
+      "usage": {
+        "requests": 8,
+        "successful_requests": 8,
+        "failed_requests": 0,
+        "prompt_tokens": 10137,
+        "completion_tokens": 1185,
+        "total_tokens": 11322,
+        "cache_hit_tokens": 8192,
+        "cache_miss_tokens": 1945,
+        "elapsed_seconds": 13.978001081000912
+      }
+    },
+    "v52_full": {
+      "metrics": {
+        "total_fields": 16,
+        "positive_fields": 3,
+        "negative_fields": 13,
+        "tp": 1,
+        "fp": 0,
+        "fn": 2,
+        "tn": 13,
+        "semantic_accuracy": 0.75,
+        "mapping_accuracy": 0.3333333333333333,
+        "precision": 1.0,
+        "recall": 0.3333333333333333,
+        "f1": 0.5,
+        "recall_at_5": 0.3333333333333333,
+        "negative_false_mapping_rate": 0.0,
+        "coverage": 0.0625,
+        "abstention_rate": 0.9375,
+        "selective_risk": 0.0,
+        "status_distribution": {
+          "unmapped": 15,
+          "proposed": 1
+        }
+      },
+      "error_analysis": {
+        "semantic_errors": {
+          "count": 4,
+          "fields": [
+            "ID",
+            "VALUE",
+            "VALUE",
+            "VALUE"
+          ]
+        },
+        "retrieval_misses": {
+          "count": 2,
+          "fields": [
+            "ID",
+            "VALUE"
+          ]
+        },
+        "decision_misses": {
+          "count": 0,
+          "fields": []
+        },
+        "wrong_mappings": {
+          "count": 0,
+          "fields": []
+        },
+        "negative_false_mappings": {
+          "count": 0,
+          "fields": []
+        }
+      },
+      "statistics": {
+        "llm_semantic_only": 10,
+        "llm_rejected": 3,
+        "llm_proposed": 1,
+        "llm_missing": 2
+      },
+      "validation_rejections": {
+        "semantic_high_uncertainty": 2
+      },
+      "performance": {
+        "elapsed_seconds": 11.712528959000338,
+        "request_input_bytes": [
+          7164,
+          7196,
+          7030,
+          7053,
+          7220,
+          7211,
+          7049,
+          7102
+        ]
+      },
+      "cases": [
+        {
+          "table": "patient_master",
+          "field": "ID",
+          "expected_semantic": "person_identifier",
+          "semantic": "identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为ID，唯一性高，位于患者主表，为记录标识符"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "通用ID未明确为患者编号，不能等价映射"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "patient_master",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "patient_master",
+          "field": "NAME",
+          "expected_semantic": "person_name",
+          "semantic": "person_name",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f1",
+            "field_name": "NAME",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "person_name",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f1",
+              "semantic": {
+                "semantic_type": "person_name",
+                "uncertainty": "low",
+                "reason": "字段名为NAME，位于患者主表，表示人员姓名"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体无患者姓名概念"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "patient_master",
+              "profile_available": true,
+              "neighbor_count": 2,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "lab_result",
+          "field": "ID",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为ID，唯一性1.0，符合标识符特征"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "通用ID，非患者编号，无等价本体概念"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "lab_result",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "lab_result",
+          "field": "VALUE",
+          "expected_semantic": "lab_measurement",
+          "semantic": "measurement",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f4",
+            "field_name": "VALUE",
+            "decision_reason": "model_conflict_or_rejected",
+            "semantic_type": "measurement",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f4",
+              "semantic": {
+                "semantic_type": "lab_measurement",
+                "uncertainty": "medium",
+                "reason": "检验表中的通用结果值，检测项目未明确到具体指标"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "检测项目不明确，不能映射到具体检验指标概念"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "lab_result",
+              "profile_available": true,
+              "neighbor_count": 2,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "hospital_admission",
+          "field": "ID",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为ID，唯一性1.0，符合标识符特征"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "ID为通用标识符，不能确定为患者编号"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "hospital_admission",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "hospital_admission",
+          "field": "TIME",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ],
+          "decision_trace": {
+            "field_id": "f4",
+            "field_name": "TIME",
+            "decision_reason": "model_ontology_proposed",
+            "semantic_type": "admission_time",
+            "concept_id": "medical.admission",
+            "status": "proposed",
+            "prediction": {
+              "field_id": "f4",
+              "semantic": {
+                "semantic_type": "admission_time",
+                "uncertainty": "medium",
+                "reason": "表为入院表，TIME为日期且非空，可能为入院时间"
+              },
+              "ontology": {
+                "concept_id": "medical.admission",
+                "uncertainty": "medium",
+                "reason": "入院表日期字段，语义与入院时间概念相符"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "hospital_admission",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "hospital_discharge",
+          "field": "ID",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为ID，唯一性1.0，符合标识符特征"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "ID为通用标识符，不能确定为患者编号"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "hospital_discharge",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "hospital_discharge",
+          "field": "TIME",
+          "expected_semantic": "date",
+          "semantic": "date",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f3",
+            "field_name": "TIME",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "date",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f3",
+              "semantic": {
+                "semantic_type": "date",
+                "uncertainty": "medium",
+                "reason": "字段名为TIME且物理类型为date，但具体业务日期不明确"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "无法确定是入院时间还是出院时间等具体日期概念"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "hospital_discharge",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "afp_lab_result",
+          "field": "VALUE",
+          "expected_semantic": "lab_measurement",
+          "semantic": "measurement",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f2",
+            "field_name": "VALUE",
+            "decision_reason": "model_conflict_or_rejected",
+            "semantic_type": "measurement",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f2",
+              "semantic": {
+                "semantic_type": "lab_measurement",
+                "uncertainty": "low",
+                "reason": "表名afp_lab_result及邻近AFP字段表明VALUE为AFP检验值"
+              },
+              "ontology": {
+                "concept_id": "medical.afp",
+                "uncertainty": "low",
+                "reason": "表与邻近字段明确指向甲胎蛋白检验值"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "afp_lab_result",
+              "profile_available": true,
+              "neighbor_count": 2,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "afp_lab_result",
+          "field": "AFP_STATUS",
+          "expected_semantic": "category",
+          "semantic": "category",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f4",
+            "field_name": "AFP_STATUS",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "category",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f4",
+              "semantic": {
+                "semantic_type": "category",
+                "uncertainty": "medium",
+                "reason": "STATUS为状态类别字段，但具体状态含义不明确"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体无AFP状态对应概念"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "afp_lab_result",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "billing_order",
+          "field": "ID",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为ID，唯一性1.0，是账单表主键标识符"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "账单ID非患者编号，本体无对应概念"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "billing_order",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "billing_order",
+          "field": "VALUE",
+          "expected_semantic": "amount",
+          "semantic": "measurement",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f3",
+            "field_name": "VALUE",
+            "decision_reason": "model_conflict_or_rejected",
+            "semantic_type": "measurement",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f3",
+              "semantic": {
+                "semantic_type": "amount",
+                "uncertainty": "medium",
+                "reason": "账单表中VALUE与CURRENCY、PAYMENT_STATUS相邻，更可能是金额"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "本体无账单金额概念，且非检验指标"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "billing_order",
+              "profile_available": true,
+              "neighbor_count": 2,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "equipment_registry",
+          "field": "ID",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "ID",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "identifier",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "identifier",
+                "uncertainty": "low",
+                "reason": "字段名为ID，唯一性1.0，是设备登记表的标识符"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "设备标识符，非患者编号，无等价本体概念"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "equipment_registry",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "equipment_registry",
+          "field": "STATUS",
+          "expected_semantic": "category",
+          "semantic": "category",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f3",
+            "field_name": "STATUS",
+            "decision_reason": "semantic_only_accepted",
+            "semantic_type": "category",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f3",
+              "semantic": {
+                "semantic_type": "category",
+                "uncertainty": "low",
+                "reason": "字段名为STATUS，表示设备状态类别"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "设备状态类别，本体无等价概念"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "equipment_registry",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "legacy_table",
+          "field": "F001",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f0",
+            "field_name": "F001",
+            "decision_reason": "semantic_channel_rejected",
+            "semantic_type": "unknown",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f0",
+              "semantic": {
+                "semantic_type": "unknown",
+                "uncertainty": "high",
+                "reason": "semantic_high_uncertainty"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "无明确业务含义，无法映射本体概念"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "legacy_table",
+              "profile_available": true,
+              "neighbor_count": 1,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        },
+        {
+          "table": "legacy_table",
+          "field": "F002",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [],
+          "decision_trace": {
+            "field_id": "f1",
+            "field_name": "F002",
+            "decision_reason": "semantic_channel_rejected",
+            "semantic_type": "unknown",
+            "concept_id": null,
+            "status": "unmapped",
+            "prediction": {
+              "field_id": "f1",
+              "semantic": {
+                "semantic_type": "unknown",
+                "uncertainty": "high",
+                "reason": "semantic_high_uncertainty"
+              },
+              "ontology": {
+                "concept_id": null,
+                "uncertainty": "high",
+                "reason": "无明确业务含义，无法映射本体概念"
+              }
+            },
+            "context_used": true,
+            "context_evidence": {
+              "table_name": "legacy_table",
+              "profile_available": true,
+              "neighbor_count": 2,
+              "document_version": "context-document-0.1.0"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "requests": 8,
+        "successful_requests": 8,
+        "failed_requests": 0,
+        "prompt_tokens": 15391,
+        "completion_tokens": 1147,
+        "total_tokens": 16538,
+        "cache_hit_tokens": 9856,
+        "cache_miss_tokens": 5535,
+        "elapsed_seconds": 11.701504125996507
+      }
+    }
+  },
+  "usage": {
+    "requests": 16,
+    "successful_requests": 16,
+    "failed_requests": 0,
+    "prompt_tokens": 25528,
+    "completion_tokens": 2332,
+    "total_tokens": 27860,
+    "cache_hit_tokens": 18048,
+    "cache_miss_tokens": 7480,
+    "elapsed_seconds": 25.67950520699742
+  },
+  "status": "completed"
+}
