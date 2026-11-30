@@ -134,3 +134,46 @@ async def governance_preview(project_id: str, dataset_id: str, body: PreviewRequ
             return await run_in_threadpool(preview_plan, request.app.state.settings.storage.datasets_dir, dataset, snapshot, body.policies)
         except (ValueError, OSError):
             raise HTTPException(422, "Invalid policies, mapping or snapshot") from None
+
+from typing import Literal
+from uuid import uuid4
+from app.models.feedback import MappingFeedback
+from app.api.v1.auth import current_user
+from odge.evolution.feedback import capture_feedback
+from odge.evolution.models import Feedback
+
+class FeedbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    field_id: str = Field(min_length=1,max_length=64)
+    decision: Literal["accept","correct","reject"]
+    concept_id: str | None = Field(default=None,max_length=256)
+    ontology_version: str
+
+@router.post("/{dataset_id}/feedback",status_code=201)
+async def submit_feedback(project_id: str,dataset_id: str,body: FeedbackRequest,request: Request):
+    actor = await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.transaction() as session:
+        dataset = await scoped_dataset(session,project_id,dataset_id)
+        snapshot = await project_ontology(request,await get_project(session,project_id))
+        if snapshot.version != body.ontology_version:
+            raise HTTPException(409,"Ontology version changed")
+        try:
+            result = await run_in_threadpool(align_snapshot,request.app.state.settings.storage.datasets_dir,dataset,snapshot)
+            field = next((f for f in result["fields"] if f.field_id==body.field_id),None)
+            if field is None:
+                raise ValueError("Unknown field")
+            feedback = capture_feedback(field,snapshot,feedback_id=uuid4().hex,project_id=project_id,
+                authenticated_reviewer_id=actor["id"],decision=body.decision,concept_id=body.concept_id)
+        except (ValueError,OSError):
+            raise HTTPException(422,"Invalid feedback") from None
+        session.add(MappingFeedback(project_id=project_id,dataset_id=dataset_id,field_id=body.field_id,payload=feedback.model_dump_json()))
+        return feedback
+
+@router.get("/{dataset_id}/feedback")
+async def list_feedback(project_id: str,dataset_id: str,request: Request):
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        rows = await session.scalars(select(MappingFeedback).where(MappingFeedback.project_id==project_id,MappingFeedback.dataset_id==dataset_id).order_by(MappingFeedback.created_at.desc(),MappingFeedback.id.desc()).limit(1000))
+        return [Feedback.model_validate_json(row.payload) for row in rows]
