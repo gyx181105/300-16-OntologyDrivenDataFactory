@@ -1,0 +1,41 @@
+"""生产观测指标；未审核和缺失遥测不作为正确或零成本。"""
+from math import ceil
+from .metrics import ratio
+
+def summarize(total_fields, batches):
+    latest={}
+    for batch_id, items in batches:
+        for item in items:
+            sir=item["sir"]
+            latest.setdefault(sir["field_id"],(batch_id,item))
+    rows=[]
+    for field_id,(batch_id,item) in latest.items():
+        sir=item["sir"]
+        decision=sir["decision"]
+        review=item.get("evaluation_review")
+        rows.append({"field_id":field_id,"batch_id":batch_id,"name":item["name"],
+            "semantic":sir["semantic_type"],"status":decision["status"],
+            "concept_id":decision["concept_id"],"review":review,
+            "elapsed_seconds":item.get("elapsed_seconds"),
+            "constraint_violations":sum(len(c["violations"]) for c in sir["candidates"]
+                if c["concept_id"]==decision["concept_id"])})
+    mapped=[r for r in rows if r["status"]=="proposed" and r["concept_id"] is not None]
+    reviewed=[r for r in rows if r["review"] is not None]
+    reviewed_mapped=[r for r in mapped if r["review"] is not None]
+    correct=sum(r["concept_id"]==r["review"]["concept_id"] for r in reviewed_mapped)
+    positive=[r for r in reviewed if r["review"]["concept_id"] is not None]
+    negative=[r for r in reviewed if r["review"]["concept_id"] is None]
+    times=sorted(r["elapsed_seconds"] for r in rows if r["elapsed_seconds"] is not None)
+    return {"total_fields":total_fields,"observed_fields":len(rows),"batch_count":len(batches),
+        "batch_window_limit":200,"mapped_fields":len(mapped),"reviewed_fields":len(reviewed),
+        "reviewed_mapped_fields":len(reviewed_mapped),"correct_mapped_fields":correct,
+        "mapping_coverage":ratio(len(mapped),len(rows)),
+        "review_coverage":ratio(len(reviewed),len(rows)),
+        "reviewed_precision":ratio(correct,len(reviewed_mapped)),
+        "reviewed_recall":ratio(sum(r["concept_id"]==r["review"]["concept_id"] for r in positive),len(positive)),
+        "reviewed_false_mapping_rate":ratio(sum(r["concept_id"] is not None for r in negative),len(negative)),
+        "reviewed_positive_fields":len(positive),"reviewed_negative_fields":len(negative),
+        "semantic_accuracy":None,"api_cost":None,
+        "latency_samples":len(times),"mean_seconds":sum(times)/len(times) if times else None,
+        "p95_seconds":times[ceil(.95*len(times))-1] if times else None,
+        "fields":rows}
