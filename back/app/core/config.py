@@ -233,6 +233,8 @@ class EmbeddingConfig(BaseModel):
         "openai_compatible",
     ] = "local"
 
+    base_url: str = "http://127.0.0.1:8081/v1"
+
     model: str = "BAAI/bge-small-zh-v1.5"
 
     dimension: int = Field(

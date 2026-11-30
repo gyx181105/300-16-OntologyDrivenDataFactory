@@ -212,3 +212,17 @@ async def export_training_labels(project_id: str,dataset_id: str,request: Reques
                    if r.table_id==dataset_id and r.ontology_id==snapshot.ontology_id and r.ontology_version==snapshot.version]
         payload = "".join(json.dumps(row,ensure_ascii=False)+"\n" for row in training_labels(records))
         return Response(payload,media_type="application/x-ndjson",headers={"Content-Disposition":"attachment; filename=training-labels.jsonl"})
+
+from odge.matching.model_assist import assist
+
+@router.get("/{dataset_id}/model-assist/{field_id}")
+async def model_assist(project_id: str,dataset_id: str,field_id: str,request: Request):
+    settings = request.app.state.settings
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session,project_id,dataset_id)
+        snapshot = await project_ontology(request,await get_project(session,project_id))
+        result = await run_in_threadpool(align_snapshot,settings.storage.datasets_dir,dataset,snapshot)
+        field = next((f for f in result["fields"] if f.field_id==field_id),None)
+        if field is None:
+            raise HTTPException(404,"Field not found")
+        return await run_in_threadpool(assist,field,snapshot,settings.embedding,settings.llm)
