@@ -1,0 +1,5486 @@
+{
+  "benchmark_version": "0.3.0",
+  "prompt_version": "semantic-mapping-0.1.0",
+  "synthetic": true,
+  "dataset": {
+    "total_fields": 154,
+    "positive_fields": 84,
+    "negative_fields": 70,
+    "semantic_distribution": {
+      "person_identifier": 28,
+      "lab_measurement": 28,
+      "admission_time": 28,
+      "identifier": 24,
+      "date": 19,
+      "birth_date": 1,
+      "unknown": 26
+    },
+    "concept_distribution": {
+      "medical.patient_id": 28,
+      "medical.afp": 28,
+      "medical.admission": 28,
+      "unmapped": 70
+    },
+    "synthetic": true,
+    "dataset_version": "validation-0.1.0"
+  },
+  "dataset_sha256": "e6a07c1d0574a52778c5ff4e52862c8bfd8a6b8947e8645f13afa0857b6c14e0",
+  "ontology": {
+    "id": "medical",
+    "version": "0.1.0",
+    "sha256": "ca29d84e70eb848f2cd058cc03a9a91bb2ea4b7caf76678f0d35531932effc70"
+  },
+  "experiment": {
+    "live_api": true,
+    "batch_size": 16,
+    "llm_fields": 146,
+    "estimated_batches": 10,
+    "raw_sample_values_sent": false,
+    "memory_enabled": false,
+    "embedding_enabled": false
+  },
+  "variants": {
+    "v4": {
+      "metrics": {
+        "total_fields": 154,
+        "positive_fields": 84,
+        "negative_fields": 70,
+        "tp": 8,
+        "fp": 0,
+        "fn": 76,
+        "tn": 70,
+        "semantic_accuracy": 0.24025974025974026,
+        "mapping_accuracy": 0.09523809523809523,
+        "precision": 1.0,
+        "recall": 0.09523809523809523,
+        "f1": 0.17391304347826086,
+        "recall_at_5": 0.11904761904761904,
+        "negative_false_mapping_rate": 0.0,
+        "coverage": 0.05194805194805195,
+        "abstention_rate": 0.948051948051948,
+        "selective_risk": 0.0,
+        "status_distribution": {
+          "unmapped": 146,
+          "proposed": 8
+        }
+      },
+      "semantic_confusion_matrix": {
+        "admission_time": {
+          "unknown": 27,
+          "admission_time": 1
+        },
+        "birth_date": {
+          "birth_date": 1
+        },
+        "date": {
+          "unknown": 19
+        },
+        "identifier": {
+          "unknown": 24
+        },
+        "lab_measurement": {
+          "unknown": 26,
+          "lab_measurement": 2
+        },
+        "person_identifier": {
+          "unknown": 21,
+          "person_identifier": 7
+        },
+        "unknown": {
+          "unknown": 26
+        }
+      },
+      "error_analysis": {
+        "semantic_errors": {
+          "count": 117,
+          "fields": [
+            "patient_identifier",
+            "PatientIdentifier",
+            "PATIENT_CODE",
+            "patient_code",
+            "patient_key",
+            "pat_code",
+            "pat_identifier",
+            "patient_serial",
+            "patient_sn",
+            "pt_id",
+            "pt_no",
+            "pt_code",
+            "person_patient_id",
+            "hospital_patient_id",
+            "患者编码",
+            "患者标识",
+            "病人编号",
+            "病人编码",
+            "病人ID",
+            "huanzhe_id",
+            "bingren_no",
+            "afp_result",
+            "afp_level",
+            "afp_measurement",
+            "afp_concentration",
+            "afp_numeric",
+            "AFP_RESULT_VALUE",
+            "AFP_TEST_VALUE",
+            "AFP_LAB_RESULT",
+            "AFP_QUANT",
+            "AfpResult",
+            "AfpLevel",
+            "lab_afp",
+            "serum_afp",
+            "serum_afp_value",
+            "blood_afp",
+            "afp_ng_ml",
+            "alpha_fetoprotein",
+            "alpha_fetoprotein_value",
+            "alpha_fetoprotein_result",
+            "甲胎蛋白值",
+            "甲胎蛋白结果",
+            "甲胎蛋白浓度",
+            "血清甲胎蛋白",
+            "甲胎蛋白定量",
+            "jiataidanbai",
+            "jtdb_value",
+            "admit_time",
+            "admit_date",
+            "admit_datetime",
+            "admitted_at",
+            "admission_at",
+            "admission_datetime",
+            "admission_timestamp",
+            "admission_dt",
+            "admission_ts",
+            "hospital_admit_date",
+            "hospital_admission_time",
+            "inpatient_admission_date",
+            "inpatient_admit_time",
+            "patient_admission_date",
+            "AdmitDate",
+            "AdmitTime",
+            "AdmissionTimestamp",
+            "admissionDateTime",
+            "入院时刻",
+            "入院日期时间",
+            "住院开始时间",
+            "住院开始日期",
+            "办理入院时间",
+            "ruyuan_date",
+            "ruyuan_time",
+            "ry_date",
+            "ry_time",
+            "order_id",
+            "order_number",
+            "invoice_id",
+            "invoice_number",
+            "payment_id",
+            "transaction_id",
+            "insurance_order_id",
+            "device_id",
+            "equipment_no",
+            "sample_id",
+            "specimen_id",
+            "lab_order_id",
+            "department_id",
+            "ward_id",
+            "bed_id",
+            "room_id",
+            "product_id",
+            "material_id",
+            "batch_id",
+            "document_id",
+            "report_id",
+            "file_id",
+            "task_id",
+            "record_id",
+            "discharge_date",
+            "discharge_time",
+            "operation_date",
+            "operation_time",
+            "surgery_date",
+            "registration_date",
+            "payment_date",
+            "invoice_date",
+            "report_date",
+            "report_time",
+            "sample_date",
+            "collection_date",
+            "test_date",
+            "review_date",
+            "approval_date",
+            "created_at",
+            "updated_at",
+            "出院日期",
+            "检查日期"
+          ]
+        },
+        "retrieval_misses": {
+          "count": 74,
+          "fields": [
+            "patient_identifier",
+            "PatientIdentifier",
+            "PATIENT_CODE",
+            "patient_code",
+            "patient_key",
+            "pat_code",
+            "pat_identifier",
+            "patient_serial",
+            "patient_sn",
+            "pt_id",
+            "pt_no",
+            "pt_code",
+            "person_patient_id",
+            "hospital_patient_id",
+            "患者编码",
+            "患者标识",
+            "病人编号",
+            "病人编码",
+            "病人ID",
+            "huanzhe_id",
+            "bingren_no",
+            "afp_result",
+            "afp_level",
+            "afp_measurement",
+            "afp_concentration",
+            "afp_numeric",
+            "AFP_RESULT_VALUE",
+            "AFP_TEST_VALUE",
+            "AFP_LAB_RESULT",
+            "AFP_QUANT",
+            "AfpResult",
+            "AfpLevel",
+            "lab_afp",
+            "serum_afp",
+            "serum_afp_value",
+            "blood_afp",
+            "afp_ng_ml",
+            "alpha_fetoprotein",
+            "alpha_fetoprotein_value",
+            "alpha_fetoprotein_result",
+            "甲胎蛋白值",
+            "甲胎蛋白结果",
+            "甲胎蛋白浓度",
+            "血清甲胎蛋白",
+            "甲胎蛋白定量",
+            "jiataidanbai",
+            "jtdb_value",
+            "admit_time",
+            "admit_date",
+            "admit_datetime",
+            "admitted_at",
+            "admission_at",
+            "admission_datetime",
+            "admission_timestamp",
+            "admission_dt",
+            "admission_ts",
+            "hospital_admit_date",
+            "hospital_admission_time",
+            "inpatient_admission_date",
+            "inpatient_admit_time",
+            "patient_admission_date",
+            "AdmitDate",
+            "AdmitTime",
+            "AdmissionTimestamp",
+            "admissionDateTime",
+            "入院时刻",
+            "入院日期时间",
+            "住院开始时间",
+            "住院开始日期",
+            "办理入院时间",
+            "ruyuan_date",
+            "ruyuan_time",
+            "ry_date",
+            "ry_time"
+          ]
+        },
+        "decision_misses": {
+          "count": 2,
+          "fields": [
+            "患者ID",
+            "入院日期"
+          ]
+        },
+        "wrong_mappings": {
+          "count": 0,
+          "fields": []
+        },
+        "negative_false_mappings": {
+          "count": 0,
+          "fields": []
+        }
+      },
+      "cases": [
+        {
+          "field": "patient_identifier",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "PatientIdentifier",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "patient_number",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patient_num",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patient_no",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "PATIENT_CODE",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "patient_code",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "patient_key",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "patientId",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.973125,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.8925000000000001,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.973125,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.973125,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patientID",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.973125,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.8925000000000001,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.973125,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.973125,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "pat_number",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "pat_code",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "pat_identifier",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "patient_serial",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "patient_sn",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "pt_id",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "pt_no",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "pt_code",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "person_patient_id",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "hospital_patient_id",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "患者ID",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.3125,
+              "evidence": {
+                "lexical": 0.0,
+                "semantic": 0.8500000000000001,
+                "physical": 1.0,
+                "token_alias": 0.0,
+                "base_score": 0.3125,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.3125,
+                "decision_eligible": 0.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "患者编码",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "患者标识",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "病人编号",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "病人编码",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "病人ID",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "huanzhe_id",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "bingren_no",
+          "expected_semantic": "person_identifier",
+          "semantic": "unknown",
+          "expected_concept": "medical.patient_id",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_result",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_value",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "afp_level",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_measurement",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_concentration",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_numeric",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AFP_RESULT_VALUE",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AFP_TEST_VALUE",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AFP_LAB_RESULT",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AFP_QUANT",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AfpResult",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AfpValue",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AfpLevel",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "lab_afp",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "serum_afp",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "serum_afp_value",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "blood_afp",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_ng_ml",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "alpha_fetoprotein",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "alpha_fetoprotein_value",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "alpha_fetoprotein_result",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白值",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白结果",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白浓度",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "血清甲胎蛋白",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白定量",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "jiataidanbai",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "jtdb_value",
+          "expected_semantic": "lab_measurement",
+          "semantic": "unknown",
+          "expected_concept": "medical.afp",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "admit_time",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "admit_date",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "admit_datetime",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "admitted_at",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "admission_at",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "admission_datetime",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "admission_timestamp",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "admission_dt",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "admission_ts",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "hospital_admit_date",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "hospital_admission_time",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "inpatient_admission_date",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "inpatient_admit_time",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "patient_admission_date",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AdmitDate",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AdmitTime",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AdmissionTimestamp",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "admissionDateTime",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "入院日期",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.3125,
+              "evidence": {
+                "lexical": 0.0,
+                "semantic": 0.8500000000000001,
+                "physical": 1.0,
+                "token_alias": 0.0,
+                "base_score": 0.3125,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.3125,
+                "decision_eligible": 0.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "入院时刻",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "入院日期时间",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "住院开始时间",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "住院开始日期",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "办理入院时间",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "ruyuan_date",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "ruyuan_time",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "ry_date",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "ry_time",
+          "expected_semantic": "admission_time",
+          "semantic": "unknown",
+          "expected_concept": "medical.admission",
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "order_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "order_number",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "invoice_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "invoice_number",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "payment_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "transaction_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "insurance_order_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "device_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "equipment_no",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "sample_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "specimen_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "lab_order_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "department_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "ward_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "bed_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "room_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "product_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "material_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "batch_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "document_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "report_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "file_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "task_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "record_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "discharge_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "discharge_time",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "operation_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "operation_time",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "surgery_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "registration_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "payment_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "invoice_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "report_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "report_time",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "sample_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "collection_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "test_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "review_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "approval_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "created_at",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "updated_at",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "出生日期",
+          "expected_semantic": "birth_date",
+          "semantic": "birth_date",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "出院日期",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "检查日期",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_comment",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_description",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_note",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_status",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_flag",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_method",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_reference_text",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_interpretation",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_unit_text",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AFP_REMARK",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白备注",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白说明",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白状态",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白检测方法",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "xyz_a001",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "xyz_b002",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "col_x91",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "col_y72",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "opaque_x",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "opaque_y",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "misc_a7",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "misc_b8",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "f_unknown_01",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "f_unknown_02",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "legacy_xyz",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "undefined_col",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        }
+      ]
+    },
+    "v5_deepseek": {
+      "metrics": {
+        "total_fields": 154,
+        "positive_fields": 84,
+        "negative_fields": 70,
+        "tp": 84,
+        "fp": 0,
+        "fn": 0,
+        "tn": 70,
+        "semantic_accuracy": 0.7467532467532467,
+        "mapping_accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "recall_at_5": 1.0,
+        "negative_false_mapping_rate": 0.0,
+        "coverage": 0.5454545454545454,
+        "abstention_rate": 0.45454545454545453,
+        "selective_risk": 0.0,
+        "status_distribution": {
+          "proposed": 84,
+          "unmapped": 70
+        }
+      },
+      "semantic_confusion_matrix": {
+        "admission_time": {
+          "admission_time": 28
+        },
+        "birth_date": {
+          "birth_date": 1
+        },
+        "date": {
+          "unknown": 19
+        },
+        "identifier": {
+          "identifier": 4,
+          "unknown": 20
+        },
+        "lab_measurement": {
+          "lab_measurement": 28
+        },
+        "person_identifier": {
+          "person_identifier": 28
+        },
+        "unknown": {
+          "unknown": 26
+        }
+      },
+      "error_analysis": {
+        "semantic_errors": {
+          "count": 39,
+          "fields": [
+            "payment_id",
+            "transaction_id",
+            "insurance_order_id",
+            "device_id",
+            "equipment_no",
+            "sample_id",
+            "specimen_id",
+            "lab_order_id",
+            "department_id",
+            "ward_id",
+            "bed_id",
+            "room_id",
+            "product_id",
+            "material_id",
+            "batch_id",
+            "document_id",
+            "report_id",
+            "file_id",
+            "task_id",
+            "record_id",
+            "discharge_date",
+            "discharge_time",
+            "operation_date",
+            "operation_time",
+            "surgery_date",
+            "registration_date",
+            "payment_date",
+            "invoice_date",
+            "report_date",
+            "report_time",
+            "sample_date",
+            "collection_date",
+            "test_date",
+            "review_date",
+            "approval_date",
+            "created_at",
+            "updated_at",
+            "出院日期",
+            "检查日期"
+          ]
+        },
+        "retrieval_misses": {
+          "count": 0,
+          "fields": []
+        },
+        "decision_misses": {
+          "count": 0,
+          "fields": []
+        },
+        "wrong_mappings": {
+          "count": 0,
+          "fields": []
+        },
+        "negative_false_mappings": {
+          "count": 0,
+          "fields": []
+        }
+      },
+      "cases": [
+        {
+          "field": "patient_identifier",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "PatientIdentifier",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patient_number",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patient_num",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patient_no",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "PATIENT_CODE",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patient_code",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patient_key",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patientId",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.973125,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.8925000000000001,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.973125,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.973125,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patientID",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.973125,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.8925000000000001,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.973125,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.973125,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "pat_number",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "pat_code",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "pat_identifier",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patient_serial",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patient_sn",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "pt_id",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "pt_no",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "pt_code",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "person_patient_id",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "hospital_patient_id",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "患者ID",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "患者编码",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "患者标识",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "病人编号",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "病人编码",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "病人ID",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "huanzhe_id",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "bingren_no",
+          "expected_semantic": "person_identifier",
+          "semantic": "person_identifier",
+          "expected_concept": "medical.patient_id",
+          "concept": "medical.patient_id",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.patient_id",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "afp_result",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "afp_value",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "afp_level",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "afp_measurement",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "afp_concentration",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "afp_numeric",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AFP_RESULT_VALUE",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AFP_TEST_VALUE",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AFP_LAB_RESULT",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AFP_QUANT",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AfpResult",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AfpValue",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.9625,
+              "evidence": {
+                "lexical": 1.0,
+                "semantic": 0.85,
+                "physical": 1.0,
+                "token_alias": 1.0,
+                "base_score": 0.9625,
+                "memory": 0.0,
+                "embedding": 0.0,
+                "fused_score": 0.9625,
+                "decision_eligible": 1.0,
+                "memory_support": 0.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AfpLevel",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "lab_afp",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "serum_afp",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "serum_afp_value",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "blood_afp",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "afp_ng_ml",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "alpha_fetoprotein",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "alpha_fetoprotein_value",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "alpha_fetoprotein_result",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "甲胎蛋白值",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "甲胎蛋白结果",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "甲胎蛋白浓度",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "血清甲胎蛋白",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "甲胎蛋白定量",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "jiataidanbai",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "jtdb_value",
+          "expected_semantic": "lab_measurement",
+          "semantic": "lab_measurement",
+          "expected_concept": "medical.afp",
+          "concept": "medical.afp",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.afp",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "admit_time",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "admit_date",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "admit_datetime",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "admitted_at",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "admission_at",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "admission_datetime",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "admission_timestamp",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "admission_dt",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "admission_ts",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "hospital_admit_date",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "hospital_admission_time",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "inpatient_admission_date",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "inpatient_admit_time",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "patient_admission_date",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AdmitDate",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AdmitTime",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "AdmissionTimestamp",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "admissionDateTime",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "入院日期",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "入院时刻",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "入院日期时间",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "住院开始时间",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "住院开始日期",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "办理入院时间",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.8,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "ruyuan_date",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "ruyuan_time",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "ry_date",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "ry_time",
+          "expected_semantic": "admission_time",
+          "semantic": "admission_time",
+          "expected_concept": "medical.admission",
+          "concept": "medical.admission",
+          "status": "proposed",
+          "candidates": [
+            {
+              "concept_id": "medical.admission",
+              "score": 0.65,
+              "evidence": {
+                "llm_semantic": 1.0,
+                "physical_compatible": 1.0,
+                "ontology_compatible": 1.0,
+                "decision_eligible": 1.0
+              },
+              "violations": []
+            }
+          ]
+        },
+        {
+          "field": "order_id",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "order_number",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "invoice_id",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "invoice_number",
+          "expected_semantic": "identifier",
+          "semantic": "identifier",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "payment_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "transaction_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "insurance_order_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "device_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "equipment_no",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "sample_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "specimen_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "lab_order_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "department_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "ward_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "bed_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "room_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "product_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "material_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "batch_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "document_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "report_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "file_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "task_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "record_id",
+          "expected_semantic": "identifier",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "discharge_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "discharge_time",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "operation_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "operation_time",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "surgery_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "registration_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "payment_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "invoice_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "report_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "report_time",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "sample_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "collection_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "test_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "review_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "approval_date",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "created_at",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "updated_at",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "出生日期",
+          "expected_semantic": "birth_date",
+          "semantic": "birth_date",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "出院日期",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "检查日期",
+          "expected_semantic": "date",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_comment",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_description",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_note",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_status",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_flag",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_method",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_reference_text",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_interpretation",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "afp_unit_text",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "AFP_REMARK",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白备注",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白说明",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白状态",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "甲胎蛋白检测方法",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "xyz_a001",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "xyz_b002",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "col_x91",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "col_y72",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "opaque_x",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "opaque_y",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "misc_a7",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "misc_b8",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "f_unknown_01",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "f_unknown_02",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "legacy_xyz",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        },
+        {
+          "field": "undefined_col",
+          "expected_semantic": "unknown",
+          "semantic": "unknown",
+          "expected_concept": null,
+          "concept": null,
+          "status": "unmapped",
+          "candidates": []
+        }
+      ]
+    }
+  },
+  "performance": {
+    "v4_seconds": 0.01912387500033219,
+    "llm_stage_seconds": 33.36904512500041,
+    "v5_local_seconds": 0.02437658399958309
+  },
+  "model": "deepseek-chat",
+  "usage": {
+    "requests": 10,
+    "successful_requests": 10,
+    "failed_requests": 0,
+    "prompt_tokens": 18069,
+    "completion_tokens": 6222,
+    "total_tokens": 24291,
+    "cache_hit_tokens": 8064,
+    "cache_miss_tokens": 10005,
+    "elapsed_seconds": 33.30208420799863
+  },
+  "validation_rejections": 0,
+  "v5_statistics": {
+    "baseline_preserved": 8,
+    "llm_proposed": 76,
+    "llm_semantic_only": 4,
+    "llm_rejected": 66,
+    "llm_missing": 0
+  },
+  "predictions": [
+    {
+      "field_id": "f0",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "patient identifier 明确表示患者编号"
+    },
+    {
+      "field_id": "f1",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "PatientIdentifier 明确表示患者编号"
+    },
+    {
+      "field_id": "f5",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "PATIENT_CODE 表示患者编码，属于患者标识"
+    },
+    {
+      "field_id": "f6",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "patient_code 表示患者编码，属于患者标识"
+    },
+    {
+      "field_id": "f7",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "medium",
+      "reason": "patient_key 可能为患者主键标识，语义接近患者编号"
+    },
+    {
+      "field_id": "f11",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "pat_code 为患者编码缩写"
+    },
+    {
+      "field_id": "f12",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "pat_identifier 表示患者标识"
+    },
+    {
+      "field_id": "f13",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "medium",
+      "reason": "patient_serial 可能为患者流水号，语义接近患者编号"
+    },
+    {
+      "field_id": "f14",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "medium",
+      "reason": "patient_sn 可能为患者序号，语义接近患者编号"
+    },
+    {
+      "field_id": "f15",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "pt_id 为患者编号缩写"
+    },
+    {
+      "field_id": "f16",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "pt_no 为患者编号缩写"
+    },
+    {
+      "field_id": "f17",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "pt_code 为患者编码缩写"
+    },
+    {
+      "field_id": "f18",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "person_patient_id 表示患者编号"
+    },
+    {
+      "field_id": "f19",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "hospital_patient_id 表示院内患者编号"
+    },
+    {
+      "field_id": "f20",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "患者ID 明确表示患者编号"
+    },
+    {
+      "field_id": "f21",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "患者编码 表示患者标识"
+    },
+    {
+      "field_id": "f22",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "患者标识即患者编号，与本体患者编号语义等价"
+    },
+    {
+      "field_id": "f23",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "病人编号即患者编号"
+    },
+    {
+      "field_id": "f24",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "病人编码即患者编号"
+    },
+    {
+      "field_id": "f25",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "病人ID即患者编号"
+    },
+    {
+      "field_id": "f26",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "huanzhe_id为患者id拼音，语义等价患者编号"
+    },
+    {
+      "field_id": "f27",
+      "semantic_type": "person_identifier",
+      "concept_id": "medical.patient_id",
+      "uncertainty": "low",
+      "reason": "bingren_no为病人编号拼音，语义等价患者编号"
+    },
+    {
+      "field_id": "f28",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "afp_result为甲胎蛋白检验结果值"
+    },
+    {
+      "field_id": "f30",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "medium",
+      "reason": "afp_level为甲胎蛋白水平数值，语义接近检验值"
+    },
+    {
+      "field_id": "f31",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "afp_measurement为甲胎蛋白测量值"
+    },
+    {
+      "field_id": "f32",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "afp_concentration为甲胎蛋白浓度检验值"
+    },
+    {
+      "field_id": "f33",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "afp_numeric为甲胎蛋白数值检验值"
+    },
+    {
+      "field_id": "f34",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "AFP_RESULT_VALUE为甲胎蛋白检验结果值"
+    },
+    {
+      "field_id": "f35",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "AFP_TEST_VALUE为甲胎蛋白检测值"
+    },
+    {
+      "field_id": "f36",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "AFP_LAB_RESULT为甲胎蛋白检验结果"
+    },
+    {
+      "field_id": "f37",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "AFP_QUANT为甲胎蛋白定量值"
+    },
+    {
+      "field_id": "f38",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "AfpResult为甲胎蛋白结果值"
+    },
+    {
+      "field_id": "f40",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "AfpLevel 表示甲胎蛋白水平，属于检验值，与甲胎蛋白概念语义等价。"
+    },
+    {
+      "field_id": "f41",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "lab_afp 明确为实验室甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f42",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "serum_afp 表示血清甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f43",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "serum_afp_value 为血清甲胎蛋白数值，属于甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f44",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "blood_afp 表示血液甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f45",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "afp_ng_ml 为甲胎蛋白浓度（单位 ng/ml），属于甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f46",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "alpha_fetoprotein 即甲胎蛋白，属于检验值。"
+    },
+    {
+      "field_id": "f47",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "alpha_fetoprotein_value 为甲胎蛋白数值。"
+    },
+    {
+      "field_id": "f48",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "alpha_fetoprotein_result 为甲胎蛋白检验结果数值。"
+    },
+    {
+      "field_id": "f49",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "甲胎蛋白值即甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f50",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "甲胎蛋白结果为甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f51",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "甲胎蛋白浓度属于甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f52",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "血清甲胎蛋白为甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f53",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "low",
+      "reason": "甲胎蛋白定量为甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f54",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "medium",
+      "reason": "jiataidanbai 为甲胎蛋白拼音，语义指向甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f55",
+      "semantic_type": "lab_measurement",
+      "concept_id": "medical.afp",
+      "uncertainty": "medium",
+      "reason": "jtdb 为甲胎蛋白拼音缩写，value 表示数值，语义指向甲胎蛋白检验值。"
+    },
+    {
+      "field_id": "f56",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "admit_time 表示入院时间，与本体入院时间概念语义等价"
+    },
+    {
+      "field_id": "f57",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "admit_date 表示入院日期，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f58",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "admit_datetime 表示入院日期时间，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f59",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "admitted_at 表示入院时刻，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f60",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "admission_at 表示入院时刻，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f61",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "admission_datetime 表示入院日期时间，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f62",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "admission_timestamp 表示入院时间戳，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f63",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "admission_dt 表示入院日期时间，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f64",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "admission_ts 表示入院时间戳，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f65",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "hospital_admit_date 表示住院入院日期，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f66",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "hospital_admission_time 表示住院入院时间，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f67",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "inpatient_admission_date 表示住院入院日期，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f68",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "inpatient_admit_time 表示住院入院时间，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f69",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "patient_admission_date 表示患者入院日期，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f70",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "AdmitDate 表示入院日期，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f71",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "AdmitTime 表示入院时间，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f72",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "字段名 AdmissionTimestamp 明确表示入院时间戳，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f73",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "字段名 admissionDateTime 明确表示入院日期时间，与入院时间概念语义等价"
+    },
+    {
+      "field_id": "f74",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "字段名“入院日期”直接对应入院时间概念"
+    },
+    {
+      "field_id": "f75",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "medium",
+      "reason": "“入院时刻”表示入院时间点，语义上属于入院时间，但仅含时刻信息"
+    },
+    {
+      "field_id": "f76",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "“入院日期时间”直接对应入院时间概念"
+    },
+    {
+      "field_id": "f77",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "medium",
+      "reason": "“住院开始时间”与入院时间语义接近，但严格说是住院开始而非入院登记时间"
+    },
+    {
+      "field_id": "f78",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "medium",
+      "reason": "“住院开始日期”与入院时间语义接近，但严格说是住院开始而非入院登记时间"
+    },
+    {
+      "field_id": "f79",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "low",
+      "reason": "“办理入院时间”直接表示入院办理时间，与入院时间概念等价"
+    },
+    {
+      "field_id": "f80",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "medium",
+      "reason": "ruyuan_date 为“入院日期”拼音，语义对应入院时间"
+    },
+    {
+      "field_id": "f81",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "medium",
+      "reason": "ruyuan_time 为“入院时间”拼音，语义对应入院时间"
+    },
+    {
+      "field_id": "f82",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "medium",
+      "reason": "ry_date 为“入院日期”缩写，语义对应入院时间"
+    },
+    {
+      "field_id": "f83",
+      "semantic_type": "admission_time",
+      "concept_id": "medical.admission",
+      "uncertainty": "medium",
+      "reason": "ry_time 为“入院时间”缩写，语义对应入院时间"
+    },
+    {
+      "field_id": "f84",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "low",
+      "reason": "order_id 为订单标识符，本体中无对应概念，且不得映射为患者编号"
+    },
+    {
+      "field_id": "f85",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "low",
+      "reason": "order_number 为订单编号，本体中无对应概念，且不得映射为患者编号"
+    },
+    {
+      "field_id": "f86",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "low",
+      "reason": "invoice_id 为发票标识符，本体中无对应概念，且不得映射为患者编号"
+    },
+    {
+      "field_id": "f87",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "low",
+      "reason": "invoice_number 为发票编号，本体中无对应概念，且不得映射为患者编号"
+    },
+    {
+      "field_id": "f88",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "支付流水标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f89",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "交易标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f90",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "保险订单标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f91",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "设备标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f92",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "设备编号，本体中无对应概念"
+    },
+    {
+      "field_id": "f93",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "样本标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f94",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "标本标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f95",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "检验申请单标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f96",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "科室标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f97",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "病区标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f98",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "床位标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f99",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "房间标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f100",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "产品标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f101",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "物资标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f102",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "批次标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f103",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "文档标识，本体中无对应概念"
+    },
+    {
+      "field_id": "f104",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "报告编号是业务标识符，本体中无对应概念"
+    },
+    {
+      "field_id": "f105",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "文件编号是业务标识符，本体中无对应概念"
+    },
+    {
+      "field_id": "f106",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "任务编号是业务标识符，本体中无对应概念"
+    },
+    {
+      "field_id": "f107",
+      "semantic_type": "identifier",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "记录编号是业务标识符，本体中无对应概念"
+    },
+    {
+      "field_id": "f108",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "出院日期，非入院时间，本体中无对应概念"
+    },
+    {
+      "field_id": "f109",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "出院时间，非入院时间，本体中无对应概念"
+    },
+    {
+      "field_id": "f110",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "手术日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f111",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "手术时间，本体中无对应概念"
+    },
+    {
+      "field_id": "f112",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "外科手术日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f113",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "登记日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f114",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "支付日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f115",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "发票日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f116",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "报告日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f117",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "报告时间，本体中无对应概念"
+    },
+    {
+      "field_id": "f118",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "样本日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f119",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "采集日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f120",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "检验日期，本体中无对应概念，仅能确定为日期类型"
+    },
+    {
+      "field_id": "f121",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "复核日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f122",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "审批日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f123",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "创建时间，本体中无对应概念"
+    },
+    {
+      "field_id": "f124",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "更新时间，本体中无对应概念"
+    },
+    {
+      "field_id": "f125",
+      "semantic_type": "birth_date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "出生日期，本体中无出生日期概念，仅能确定语义类型"
+    },
+    {
+      "field_id": "f126",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "出院日期，非入院时间，本体中无对应概念"
+    },
+    {
+      "field_id": "f127",
+      "semantic_type": "date",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "检查日期，本体中无对应概念"
+    },
+    {
+      "field_id": "f128",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "AFP备注文本，非检验值本身，本体中无对应概念"
+    },
+    {
+      "field_id": "f129",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "AFP描述文本，非检验值本身，本体中无对应概念"
+    },
+    {
+      "field_id": "f130",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "AFP注释文本，非检验值本身，本体中无对应概念"
+    },
+    {
+      "field_id": "f131",
+      "semantic_type": "category",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "AFP状态，属状态类别，非检验值概念"
+    },
+    {
+      "field_id": "f132",
+      "semantic_type": "category",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "AFP标志，属状态类别，非检验值概念"
+    },
+    {
+      "field_id": "f133",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "AFP检测方法，非检验值本身，本体中无对应概念"
+    },
+    {
+      "field_id": "f134",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "AFP参考文本，非检验值本身，本体中无对应概念"
+    },
+    {
+      "field_id": "f135",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "AFP解读文本，非检验值本身，本体中无对应概念"
+    },
+    {
+      "field_id": "f136",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "AFP单位文本，属于检验值的单位说明，非检验值本身，本体无对应概念"
+    },
+    {
+      "field_id": "f137",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "AFP备注，为检验值的备注文本，非检验值概念"
+    },
+    {
+      "field_id": "f138",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "甲胎蛋白备注，备注文本，非检验值本身"
+    },
+    {
+      "field_id": "f139",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "甲胎蛋白说明，说明文本，非检验值本身"
+    },
+    {
+      "field_id": "f140",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "甲胎蛋白状态，状态文本，非检验值本身"
+    },
+    {
+      "field_id": "f141",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "甲胎蛋白检测方法，方法文本，非检验值本身"
+    },
+    {
+      "field_id": "f142",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名无业务语义，无法判断"
+    },
+    {
+      "field_id": "f143",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名无业务语义，无法判断"
+    },
+    {
+      "field_id": "f144",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名无业务语义，无法判断"
+    },
+    {
+      "field_id": "f145",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名无业务语义，无法判断"
+    },
+    {
+      "field_id": "f146",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名无业务语义，无法判断"
+    },
+    {
+      "field_id": "f147",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名无业务语义，无法判断"
+    },
+    {
+      "field_id": "f148",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名无业务语义，无法判断"
+    },
+    {
+      "field_id": "f149",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名无业务语义，无法判断"
+    },
+    {
+      "field_id": "f150",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名无业务语义，无法判断"
+    },
+    {
+      "field_id": "f151",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名无业务语义，无法判断"
+    },
+    {
+      "field_id": "f152",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名 legacy_xyz 无明确业务含义，无法对应本体概念"
+    },
+    {
+      "field_id": "f153",
+      "semantic_type": "unknown",
+      "concept_id": null,
+      "uncertainty": "high",
+      "reason": "字段名 undefined_col 语义不明，无法对应本体概念"
+    }
+  ],
+  "status": "completed"
+}
