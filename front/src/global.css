@@ -553,3 +553,20 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* ODGE 2.1 — shared workspace surface and interaction hierarchy. */
+@layer components {
+  .odge-page-heading { background: var(--card); }
+  .odge-page-heading h1 { border-inline-start: 3px solid var(--brand); padding-inline-start: 12px; }
+  .odge-page-heading h1 + p { padding-inline-start: 15px; }
+  .odge-page-content { background: var(--background); }
+  .odge-workspace input[type="checkbox"] { accent-color: var(--brand); width: 15px; height: 15px; flex-shrink: 0; }
+  .odge-workspace table { font-variant-numeric: tabular-nums; }
+  .odge-workspace table th { font-weight: 500; color: var(--muted-foreground); }
+  .odge-workspace table tbody tr:hover { background: var(--accent); }
+  .odge-workspace button:disabled { opacity: .55; }
+  .odge-workspace select:disabled { opacity: .55; }
+  .odge-workspace [role="alert"] { overflow-wrap: anywhere; }
+  .odge-workspace section[hidden] { display: none !important; }
+}
