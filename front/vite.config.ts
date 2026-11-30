@@ -1,8 +1,31 @@
 
-import { defineConfig } from "vite"
+import { defineConfig, type ProxyOptions } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { fileURLToPath, URL } from "node:url"
+import type { IncomingMessage } from "node:http"
+
+function proxyWithLogs(target: string, extra: ProxyOptions = {}): ProxyOptions {
+  return {
+    target,
+    changeOrigin: true,
+    ...extra,
+    configure(proxy) {
+      proxy.on("proxyReq", (_proxyReq, req) => {
+        ;(req as IncomingMessage & { __proxyStarted?: number }).__proxyStarted = Date.now()
+        console.log(`[proxy] → ${req.method} ${req.url} → ${target}`)
+      })
+      proxy.on("proxyRes", (proxyRes, req) => {
+        const started = (req as IncomingMessage & { __proxyStarted?: number }).__proxyStarted
+        const ms = started ? Date.now() - started : "?"
+        console.log(`[proxy] ← ${proxyRes.statusCode} ${req.method} ${req.url} (${ms}ms)`)
+      })
+      proxy.on("error", (err, req) => {
+        console.error(`[proxy] ✖ ${req.method} ${req.url}: ${err.message}`)
+      })
+    },
+  }
+}
 
 export default defineConfig({
   // --------------------------------------------------
@@ -34,17 +57,12 @@ export default defineConfig({
     open: false,
 
     proxy: {
-      "/api": {
-        target: "http://127.0.0.1:8316",
-        changeOrigin: true,
+      "/api": proxyWithLogs("http://127.0.0.1:8316", {
         timeout: 120000,
         proxyTimeout: 120000,
-      },
+      }),
 
-      "/health": {
-        target: "http://127.0.0.1:8316",
-        changeOrigin: true,
-      },
+      "/health": proxyWithLogs("http://127.0.0.1:8316"),
     },
   },
 
