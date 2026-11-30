@@ -5,6 +5,7 @@ import { DatasetSelector } from "@/features/metadata/DatasetSelector"
 import { apiClient } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/common/ErrorState"
+import { GirV2Result } from "./GirV2Result"
 import { GirV2Dag } from "./GirV2Dag"
 import { GitBranch, ShieldCheck } from "lucide-react"
 
@@ -30,6 +31,7 @@ function Planner({projectId,datasetId}:{projectId:string;datasetId:string}) {
     return (await apiClient.post<{id:string}>(base+"/gir-v2/jobs",{policy:{ontology_id:ontology.data.ontology_id,ontology_version:ontology.data.version,policy_version:version,policies},execution_hash:preview.data.execution_hash})).data
   },onSuccess:job=>{setSelectedJob(job.id);void jobs.refetch()}})
   const approve=useMutation({mutationFn:async(job:{id:string;execution_hash:string})=>apiClient.post(base+"/gir-v2/jobs/"+encodeURIComponent(job.id)+"/approve",{execution_hash:job.execution_hash}),onSuccess:()=>void jobs.refetch()})
+  const execute=useMutation({mutationFn:async(job:{id:string;execution_hash:string})=>apiClient.post(base+"/gir-v2/jobs/"+encodeURIComponent(job.id)+"/execute",{execution_hash:job.execution_hash},{timeout:120000}),onSettled:()=>void jobs.refetch()})
   const change=(id:string,patch:Partial<Policy>)=>{setPolicies(old=>old.map(p=>p.concept_id===id?{...p,...patch}:p));preview.reset()}
   return <div className="space-y-5">
     <div className="flex items-center gap-2 border-b pb-3 text-sm"><GitBranch size={16}/><span>GIR 2.0</span><span className="text-muted-foreground">/ 本体策略编译</span></div>
@@ -66,8 +68,9 @@ function Planner({projectId,datasetId}:{projectId:string;datasetId:string}) {
     <section className="rounded-md border p-4 space-y-3">
       <h2 className="font-medium">治理任务与审批</h2>
       {jobs.isError&&<ErrorState error={jobs.error} onRetry={()=>void jobs.refetch()}/>}
-      <select aria-label="治理任务" className="w-full border rounded bg-background p-2 text-sm" value={selectedJob} onChange={e=>{setSelectedJob(e.target.value);approve.reset()}}><option value="">选择已保存任务</option>{jobs.data?.map(j=><option key={j.id} value={j.id}>{j.status==="approved"?"已审批":"待审批"} · {j.id}</option>)}</select>
-      {selected&&<><GirV2Dag steps={selected.preview.dag.nodes} columns={selected.preview.columns}/><p className="text-xs break-all">执行摘要：{selected.execution_hash}</p><Button disabled={selected.status!=="review_required"||approve.isPending} onClick={()=>{if(window.confirm("确认审批当前保存的治理计划？"))approve.mutate(selected)}}>确认审批</Button><p className="text-xs text-muted-foreground">{selected.status==="approved"?"已审批，执行接口尚未开放":"待审批，执行接口尚未开放"}</p></>}
+      <select aria-label="治理任务" className="w-full border rounded bg-background p-2 text-sm" value={selectedJob} onChange={e=>{setSelectedJob(e.target.value);approve.reset()}}><option value="">选择已保存任务</option>{jobs.data?.map(j=><option key={j.id} value={j.id}>{({approved:"已审批",review_required:"待审批",running:"执行中",validated:"已完成",failed:"失败"} as Record<string,string>)[j.status]??j.status} · {j.id}</option>)}</select>
+      {selected&&<><GirV2Dag steps={selected.preview.dag.nodes} columns={selected.preview.columns}/><p className="text-xs break-all">执行摘要：{selected.execution_hash}</p><Button disabled={selected.status!=="review_required"||approve.isPending} onClick={()=>{if(window.confirm("确认审批当前保存的治理计划？"))approve.mutate(selected)}}>确认审批</Button><Button disabled={selected.status!=="approved"||execute.isPending} onClick={()=>{if(window.confirm("确认执行已审批治理计划？"))execute.mutate(selected)}}>{execute.isPending?"执行中…":"执行治理（管理员）"}</Button><Button variant="outline" onClick={()=>void jobs.refetch()}>刷新状态</Button>{selected.status==="validated"&&<GirV2Result base={base} jobId={selected.id}/>}</>}
+      {execute.isError&&<p role="alert" className="text-sm text-destructive">{execute.error.message}</p>}
       {approve.isError&&<p role="alert" className="text-sm text-destructive">{approve.error.message}</p>}
     </section>
   </div>
