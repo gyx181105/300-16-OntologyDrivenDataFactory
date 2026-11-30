@@ -226,3 +226,14 @@ async def model_assist(project_id: str,dataset_id: str,field_id: str,request: Re
         if field is None:
             raise HTTPException(404,"Field not found")
         return await run_in_threadpool(assist,field,snapshot,settings.embedding,settings.llm)
+
+from app.services.ontology_evolution import propose_aliases
+
+@router.get("/{dataset_id}/evolution")
+async def evolution(project_id: str,dataset_id: str,request: Request):
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        snapshot = await project_ontology(request,await get_project(session,project_id))
+        records = await project_feedback(session,project_id)
+        return {"ontology_id":snapshot.ontology_id,"ontology_version":snapshot.version,
+                "proposals":propose_aliases(records,project_id,snapshot)}
