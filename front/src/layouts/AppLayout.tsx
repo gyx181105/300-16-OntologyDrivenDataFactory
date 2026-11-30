@@ -1,3 +1,4 @@
+import { ProductionBar } from "@/components/layout/ProductionBar"
 import { useState } from "react"
 import { Outlet } from "react-router-dom"
 import { Sidebar } from "@/components/layout/Sidebar"
@@ -13,6 +14,7 @@ export function AppLayout() {
         <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <Header />
+          <ProductionBar />
           <main id="workspace-main" tabIndex={-1} className="workspace-scroll flex-1">
             <Outlet />
           </main>
