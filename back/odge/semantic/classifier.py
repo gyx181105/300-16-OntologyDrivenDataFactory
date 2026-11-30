@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from odge.profiling.models import FieldProfile
 from .encoder import normalize
 from .dimensions import describe
+from .name_parser import composed_type
 from .models import SemanticCandidate, SemanticResult
 from .type_system import DEFAULT_TYPES, SemanticType, TypeDefinition
 from .unknown_detection import decide
@@ -19,9 +20,13 @@ class SemanticClassifier:
                   context: Mapping[SemanticType, float] | None = None) -> SemanticResult:
         name = normalize(field.name)
         candidates = []
+        composed = composed_type(field.name)
+        exact = any(name and name in {normalize(a) for a in d.aliases} for d in self.definitions)
         for d in self.definitions:
             aliases = [normalize(a) for a in d.aliases]
             lexical = 1.0 if name and name in aliases else 0.0
+            composition = .8 if not exact and composed == d.kind and field.inferred_type in d.physical_types else 0.0
+            lexical = max(lexical, composition)
             pattern = max((field.patterns.get(p, 0.0) for p in d.patterns), default=0.0)
             pattern = max(0.0, min(1.0, pattern))
             physical = float(field.inferred_type in d.physical_types)
@@ -38,7 +43,7 @@ class SemanticClassifier:
                 score = min(score, .49)
             candidates.append(SemanticCandidate(kind=d.kind, score=score,
                 evidence={"lexical": lexical, "pattern": pattern, "physical": physical,
-                          "context": contextual}))
+                          "context": contextual, "composition": composition}))
         candidates.sort(key=lambda c: (-c.score, c.kind.value))
         kind, reason = decide(candidates, threshold=self.threshold, margin=self.margin)
         return SemanticResult(ordinal=field.ordinal, name=field.name, kind=kind,
