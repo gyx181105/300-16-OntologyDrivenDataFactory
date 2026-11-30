@@ -5,6 +5,7 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass
 from .dag_v2 import GovernanceDAG, GovernanceNode
+from .registry_v2 import output_type
 
 @dataclass(frozen=True)
 class CompiledPlan:
@@ -41,11 +42,7 @@ def compile_dag(dag: GovernanceDAG, field_types: dict[str,str]) -> CompiledPlan:
         # 同字段算子必须显式串联，禁止依赖隐式排序。
         if field in last and last[field] not in node.depends_on:
             raise ValueError("Missing explicit field dependency")
-        if op.kind in ("NORMALIZE","MASK") or (op.kind == "VALIDATE" and op.check == "non_blank"):
-            if types[field] != "string":
-                raise ValueError("Operator requires string")
-        if op.kind == "CAST":
-            types[field] = op.target
+        types[field] = output_type(op, types[field])
         last[field] = key
         ordered.append(node)
         for child in children[key]:
