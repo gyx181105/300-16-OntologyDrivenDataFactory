@@ -39,7 +39,7 @@ DEFAULT_TYPES = (
     definition(T.PHONE, "phone|mobile|telephone|手机号|联系电话", "string|integer", ("china_mobile_shape",)),
     definition(T.EMAIL, "email|邮箱|电子邮件", "string", ("email_shape",)),
     definition(T.BIRTH_DATE, "birth_date|birthday|csrq|出生日期", "date|datetime|string", ("iso_date_shape",)),
-    definition(T.ADMISSION_TIME, "admission_time|admission_date|ryrq|入院时间|入院日期", "date|datetime|string"),
+    definition(T.ADMISSION_TIME, "admission_time|admission_date|ryrq|入院时间|入院日期", "date|datetime|string", ("iso_date_shape",)),
     definition(T.DATE, "date|日期", "date|datetime|string", ("iso_date_shape",)),
     definition(T.MEASUREMENT, "measurement|value|测量值", "integer|decimal"),
     definition(T.LAB_MEASUREMENT, "afp|alt|ast|检验值|lab_value", "integer|decimal"),

@@ -16,7 +16,8 @@ def test_recognition():
     assert all(r.review_required for r in results)
 
 def test_pattern_phone():
-    field = profile_fields(["x"], [("13831600000",)]).fields[0]
+    # 无名称支持时需至少 3 个非空样本，强模式才可独立触发。
+    field = profile_fields(["x"], [("13831600000",)] * 3).fields[0]
     assert SemanticClassifier().recognize(field).kind == T.PHONE
 
 def test_incompatible_type():

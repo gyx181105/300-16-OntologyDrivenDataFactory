@@ -10,7 +10,8 @@ def profile(name):
 def test_date_shape_does_not_imply_birth_date():
     result=SemanticClassifier().recognize(profile("event_x"))
     assert result.kind==SemanticType.DATE
-    assert all(c.kind!=SemanticType.BIRTH_DATE for c in result.candidates)
+    assert all(c.kind not in {SemanticType.BIRTH_DATE, SemanticType.ADMISSION_TIME}
+               for c in result.candidates)
 
 def test_explicit_birth_date_role_preserved():
     assert SemanticClassifier().recognize(profile("birth_date")).kind==SemanticType.BIRTH_DATE
