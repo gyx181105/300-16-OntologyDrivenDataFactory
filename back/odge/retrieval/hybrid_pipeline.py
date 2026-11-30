@@ -17,6 +17,9 @@ Field Semantic Document
 
 from pydantic import BaseModel, Field
 
+from .lexical import BM25Retriever, LexicalDocument
+from .fusion import RRFFusion, RetrievalEvidence
+
 from infrastructure.model_gateway.gateway import (
     ModelGateway,
 )
@@ -55,6 +58,8 @@ class RankedConcept(BaseModel):
 
     final_rank: int
 
+    evidence: list[dict] = Field(default_factory=list)
+
 
 class HybridRetrievalPipeline:
 
@@ -66,6 +71,8 @@ class HybridRetrievalPipeline:
 
         self.gateway = gateway
         self.store = store
+        self._indexes = {}
+        self._fusion = RRFFusion()
 
     def build_index(
         self,
@@ -90,6 +97,11 @@ class HybridRetrievalPipeline:
                 "Duplicate concept IDs"
             )
 
+        key = scope.model_dump_json()
+        if key in self._indexes:
+            raise ValueError('Use a new index revision')
+        if self.store.client.count(collection_name=self.store.collection, count_filter=self.store._scope_filter(scope), exact=True).count:
+            raise ValueError('Index revision already exists; use a new revision')
         total = 0
 
         for start in range(
@@ -128,6 +140,7 @@ class HybridRetrievalPipeline:
                 records,
             )
 
+        self._indexes[key] = BM25Retriever([LexicalDocument(x.concept_id, x.document) for x in concepts])
         return total
 
     def retrieve(
@@ -148,6 +161,10 @@ class HybridRetrievalPipeline:
                 "Invalid pipeline retrieval limits"
             )
 
+        # 仅使用当前进程已完整构建的索引，避免读取半成品或旧模型向量。
+        lexical = self._indexes.get(scope.model_dump_json())
+        if lexical is None:
+            raise RuntimeError('Build a fresh index revision before retrieval')
         encoded = self.gateway.embed(
             [field_document]
         )
@@ -162,45 +179,36 @@ class HybridRetrievalPipeline:
             ),
         )
 
-        if not hits:
-            return []
-
-        candidates = [
-            RerankCandidate(
-                candidate_id=hit.concept_id,
-                document=hit.document,
-            )
-            for hit in hits
+        lexical_hits = lexical.search(field_document, top_k=retrieval_top_k)
+        documents = {x.concept_id: x.document for x in lexical.documents}
+        evidence = [
+            RetrievalEvidence("dense", x.concept_id, x.rank, x.score)
+            for x in hits
+        ] + [
+            RetrievalEvidence("lexical", x.concept_id, x.rank, x.score)
+            for x in lexical_hits
         ]
-
+        for hit in hits:
+            if documents.get(hit.concept_id) != hit.document:
+                raise RuntimeError("Index document mismatch")
+        fused = self._fusion.fuse(evidence, top_k=retrieval_top_k)
+        if not fused:
+            return []
         reranked = self.gateway.rerank(
             field_document,
-            candidates,
+            [RerankCandidate(candidate_id=x.concept_id, document=documents[x.concept_id]) for x in fused],
             top_k=final_top_k,
         )
-
-        hit_map = {
-            hit.concept_id: hit
-            for hit in hits
-        }
-
-        results = []
-
-        for item in reranked.items:
-
-            hit = hit_map[
-                item.candidate_id
-            ]
-
-            results.append(
-                RankedConcept(
-                    concept_id=hit.concept_id,
-                    document=hit.document,
-                    retrieval_score=hit.score,
-                    retrieval_rank=hit.rank,
-                    reranker_score=item.score,
-                    final_rank=item.rank,
-                )
+        by_id = {x.concept_id: x for x in fused}
+        return [
+            RankedConcept(
+                concept_id=item.candidate_id,
+                document=documents[item.candidate_id],
+                retrieval_score=by_id[item.candidate_id].score,
+                retrieval_rank=by_id[item.candidate_id].rank,
+                reranker_score=item.score,
+                final_rank=item.rank,
+                evidence=[{"channel": e.channel, "rank": e.rank, "score": e.score} for e in by_id[item.candidate_id].evidence],
             )
-
-        return results
+            for item in reranked.items
+        ]
