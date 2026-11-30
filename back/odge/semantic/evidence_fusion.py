@@ -22,7 +22,7 @@ def fuse(field: FieldProfile, kind: T, *, lexical: float, pattern: float,
         score=min(score,.49)
     # 明确时间名称也不能覆盖已观测的完全无效日期数据。
     conflict=float(kind in {T.DATE,T.BIRTH_DATE,T.ADMISSION_TIME}
-                   and n>0 and valid==0 and pattern>0)
+                   and n>0 and valid==0 and field.patterns.get('iso_date_shape',0)>0)
     if conflict:
         score=min(score,.49)
     return score,{"effective_pattern":effective,"sample_reliability":reliability,
