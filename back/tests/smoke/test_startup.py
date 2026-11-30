@@ -70,7 +70,7 @@ def test_settings(tmp_path: Path) -> Settings:
             environment="testing",
             debug=False,
             host="127.0.0.1",
-            port=8000,
+            port=8316,
             api_prefix="/api/v1",
             cors_origins=[
                 "http://localhost:3316",

@@ -35,14 +35,14 @@ export default defineConfig({
 
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:8000",
+        target: "http://127.0.0.1:8316",
         changeOrigin: true,
         timeout: 120000,
         proxyTimeout: 120000,
       },
 
       "/health": {
-        target: "http://127.0.0.1:8000",
+        target: "http://127.0.0.1:8316",
         changeOrigin: true,
       },
     },

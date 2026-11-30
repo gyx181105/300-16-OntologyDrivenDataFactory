@@ -16,7 +16,7 @@ def test_recognition():
     assert all(r.review_required for r in results)
 
 def test_pattern_phone():
-    field = profile_fields(["x"], [("13800000000",)]).fields[0]
+    field = profile_fields(["x"], [("13831600000",)]).fields[0]
     assert SemanticClassifier().recognize(field).kind == T.PHONE
 
 def test_incompatible_type():

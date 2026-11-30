@@ -175,7 +175,7 @@ class ErrorCode(Enum if False else StrEnum):
     EMBEDDING_FAILED = "ODGE-7004"
 
     # --------------------------------------------------------
-    # Quality: 8000 - 8999
+    # Quality: 8316 - 8999
     # --------------------------------------------------------
 
     QUALITY_VALIDATION_FAILED = "ODGE-8001"
