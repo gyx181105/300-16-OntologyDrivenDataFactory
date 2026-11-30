@@ -543,6 +543,9 @@ async def cognitive_review(project_id:str,dataset_id:str,body:SirReviewRequest,r
     if actor["role"] not in ("admin","reviewer"):
         raise HTTPException(403,"Reviewer required")
     async with request.app.state.database.transaction() as session:
+        # SQLite 写锁先于读取批次，避免并发审核覆盖 JSON。
+        from sqlalchemy import text
+        await session.execute(text('BEGIN IMMEDIATE'))
         dataset=await scoped_dataset(session,project_id,dataset_id)
         snapshot=await project_ontology(request,await get_project(session,project_id))
         batch=await session.scalar(select(SirBatchV2).where(SirBatchV2.id==body.batch_id,
