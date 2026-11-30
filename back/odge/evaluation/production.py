@@ -1,8 +1,13 @@
 """生产观测指标；未审核和缺失遥测不作为正确或零成本。"""
 from math import ceil
 from .metrics import ratio
+from .telemetry import aggregate
 
 def summarize(total_fields, batches):
+    telemetry=[]
+    for _,items in batches:
+        if items and items[0].get('batch_telemetry') is not None:
+            telemetry.append(items[0]['batch_telemetry'])
     latest={}
     for batch_id, items in batches:
         for item in items:
@@ -35,7 +40,9 @@ def summarize(total_fields, batches):
         "reviewed_recall":ratio(sum(r["concept_id"]==r["review"]["concept_id"] for r in positive),len(positive)),
         "reviewed_false_mapping_rate":ratio(sum(r["concept_id"] is not None for r in negative),len(negative)),
         "reviewed_positive_fields":len(positive),"reviewed_negative_fields":len(negative),
-        "semantic_accuracy":None,"api_cost":None,
+        "semantic_accuracy":None,"api_cost":None,"model_telemetry":aggregate(telemetry),
+        "batch_telemetry":[{"batch_id":bid,**items[0]["batch_telemetry"]} for bid,items in batches
+            if items and items[0].get("batch_telemetry") is not None],
         "latency_samples":len(times),"mean_seconds":sum(times)/len(times) if times else None,
         "p95_seconds":times[ceil(.95*len(times))-1] if times else None,
         "fields":rows}
