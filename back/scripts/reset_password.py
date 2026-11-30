@@ -12,8 +12,8 @@ async def main():
         raise SystemExit("Usage: python -m scripts.reset_password USERNAME")
     username = sys.argv[1]
     password = getpass("New password: ")
-    if not 12 <= len(password) <= 256:
-        raise SystemExit("Password must contain 12-256 characters")
+    if not 1 <= len(password) <= 256:
+        raise SystemExit("Password must contain 1-256 characters")
     if password != getpass("Confirm password: "):
         raise SystemExit("Passwords do not match")
     encoded = hasher.hash(password)
