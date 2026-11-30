@@ -39,10 +39,12 @@ def evaluate(cases,aligner):
             "concept":sir.proposed_concept_id,"status":sir.status,"candidates":[x.model_dump(mode="json") for x in sir.concept_candidates]})
     positive=[r for r in rows if r["expected_concept"] is not None]
     negative=[r for r in rows if r["expected_concept"] is None]
-    return {"case_count":len(rows),"semantic_accuracy":sum(r["semantic"]==r["expected_semantic"] for r in rows)/len(rows),
-        "mapping_accuracy":sum(r["concept"]==r["expected_concept"] for r in positive)/len(positive),
-        "recall_at_5":sum(any(c["concept_id"]==r["expected_concept"] and not c["violations"] for c in r["candidates"]) for r in positive)/len(positive),
-        "negative_false_mapping_rate":sum(r["concept"] is not None for r in negative)/len(negative),"cases":rows}
+    def safe_div(n,d):
+        return None if d==0 else n/d
+    return {"case_count":len(rows),"semantic_accuracy":safe_div(sum(r["semantic"]==r["expected_semantic"] for r in rows),len(rows)),
+        "mapping_accuracy":safe_div(sum(r["concept"]==r["expected_concept"] for r in positive),len(positive)),
+        "recall_at_5":safe_div(sum(any(c["concept_id"]==r["expected_concept"] and not c["violations"] for c in r["candidates"]) for r in positive),len(positive)),
+        "negative_false_mapping_rate":safe_div(sum(r["concept"] is not None for r in negative),len(negative)),"cases":rows}
 
 def main():
     snapshot=OntologySnapshot.model_validate_json((Path(__file__).resolve().parents[1]/"examples/medical-ontology.json").read_bytes())

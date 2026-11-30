@@ -1,0 +1,111 @@
+# ODGE 2.0 统一模型配置
+# 所有模型通过 Model Gateway 访问
+
+schema_version: "2.0.0"
+
+runtime:
+  environment: development
+  device: auto
+  cache_dir: data/models
+  offline: false
+  trust_remote_code: false
+
+embedding:
+  enabled: true
+  provider: flagembedding
+  model: BAAI/bge-m3
+  dimension: 1024
+  precision: fp32
+  batch_size: 16
+  max_length: 1024
+  normalize: true
+
+  retrieval:
+    dense: true
+    sparse: true
+    multi_vector: false
+
+reranker:
+  enabled: true
+  provider: flagembedding
+  model: BAAI/bge-reranker-v2-m3
+  precision: fp32
+  batch_size: 8
+  max_length: 1024
+  top_k: 10
+
+local_llm:
+  enabled: true
+  provider: llama_cpp
+  model: Qwen3-8B
+  base_url: http://127.0.0.1:8080/v1
+
+  quantization:
+    format: gguf
+    method: Q4_K_M
+
+  inference:
+    temperature: 0.0
+    max_tokens: 2048
+    context_length: 8192
+    timeout_seconds: 120
+    max_concurrency: 1
+
+expert_llm:
+  enabled: true
+  provider: deepseek
+  model: deepseek-chat
+  base_url: https://api.deepseek.com/v1
+  api_key_env: DEEPSEEK_API_KEY
+
+  inference:
+    temperature: 0.0
+    max_tokens: 4096
+    timeout_seconds: 120
+    max_concurrency: 4
+
+vectorstore:
+  provider: qdrant
+  mode: local
+  path: data/indexes/qdrant
+  collection: ontology_concepts_v2
+  distance: cosine
+
+routing:
+  deterministic_first: true
+  embedding_enabled: true
+  reranker_enabled: true
+  local_llm_enabled: true
+  expert_llm_enabled: true
+  human_review_required: true
+
+security:
+  external_api_enabled: false
+  raw_sample_export: false
+  allow_sensitive_metadata: false
+  allow_synthetic_benchmark: true
+
+training:
+  encoder:
+    base_model: BAAI/bge-m3
+    method: contrastive
+
+  reranker:
+    base_model: BAAI/bge-reranker-v2-m3
+    method: pairwise
+
+  ranker:
+    framework: lightgbm
+    objective: lambdarank
+
+  llm:
+    base_model: Qwen/Qwen3-8B
+    method: qlora
+    rank: 16
+    alpha: 32
+    dropout: 0.05
+
+registry:
+  provider: mlflow
+  tracking_uri: sqlite:///data/metadata/mlflow.db
+  artifact_dir: data/artifacts/models

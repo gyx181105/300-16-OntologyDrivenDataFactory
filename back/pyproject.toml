@@ -11,30 +11,51 @@ dependencies = [
     "fastapi>=0.115,<1",
     "uvicorn>=0.34,<1",
     "python-multipart>=0.0.20,<1",
-
     # Data validation and configuration
     "pydantic>=2.10,<3",
     "pydantic-settings>=2.7,<3",
     "pyyaml>=6.0,<7",
-
     # Metadata database
     "sqlalchemy[asyncio]>=2.0,<3",
     "aiosqlite>=0.20,<1",
     "argon2-cffi>=23.1,<26",
     "alembic>=1.14,<2",
-
     # Data processing
     "duckdb>=1.2,<2",
     "polars>=1.20,<2",
     "pyarrow>=19,<30",
     "openpyxl>=3.1,<4",
     "numpy>=2.0,<3",
-
     # HTTP client
     "httpx>=0.28,<1",
-
     # Logging
     "loguru>=0.7,<1",
+    "torch>=2.15.0",
+    "transformers>=5.24.1",
+    "sentence-transformers>=6.3.0",
+    "flagembedding>=1.4.2",
+    "accelerate>=1.16.0",
+    "safetensors>=0.8.0",
+    "qdrant-client>=1.20.0",
+    "rank-bm25>=0.2.2",
+    "rapidfuzz>=3.14.6",
+    "networkx>=3.7",
+    "scipy>=1.18.1",
+    "rdflib>=7.6.0",
+    "owlrl>=7.6.2",
+    "pyshacl>=0.40.2",
+    "ortools>=9.15.6755",
+    "redis>=8.2.0",
+    "dramatiq>=2.2.1",
+    "tenacity>=9.2.1",
+    "opentelemetry-api>=1.45.2",
+    "opentelemetry-sdk>=1.45.2",
+]
+
+[project.optional-dependencies]
+apple = [
+    "mlx>=0.32.5",
+    "mlx-lm>=0.32.2",
 ]
 
 [dependency-groups]

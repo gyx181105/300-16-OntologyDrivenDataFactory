@@ -1,0 +1,98 @@
+schema_version: "2.0.0"
+
+engine:
+  name: ODGE
+  version: "2.0.0"
+
+perception:
+  max_sample_rows: 10000
+  max_sample_cells: 2000000
+  max_fields: 15400
+
+  profiling: true
+  field_context_graph: true
+  schema_graph: true
+  privacy_detection: true
+
+retrieval:
+  lexical:
+    enabled: true
+    top_k: 50
+
+  dense:
+    enabled: true
+    top_k: 50
+
+  sparse:
+    enabled: true
+    top_k: 50
+
+  graph:
+    enabled: true
+    top_k: 20
+    max_hops: 2
+
+  memory:
+    enabled: true
+    top_k: 20
+    verified_only: true
+
+fusion:
+  method: rrf
+  rrf_k: 60
+  max_candidates: 100
+
+  weights:
+    lexical: 1.0
+    dense: 1.0
+    sparse: 1.0
+    graph: 0.8
+    memory: 1.2
+
+reranking:
+  enabled: true
+  max_input_candidates: 50
+  top_k: 10
+
+reasoning:
+  semantic_hierarchy: true
+  context_reasoning: true
+  global_consistency: true
+  max_graph_neighbors: 20
+
+arbitration:
+  protect_verified_mapping: true
+  allow_semantic_refinement: true
+  allow_context_reclassification: true
+  reject_hard_constraint_violation: true
+  reject_unsupported_llm_mapping: true
+  minimum_score: 0.65
+  minimum_margin: 0.10
+  allow_abstention: true
+  require_human_review: true
+
+calibration:
+  enabled: false
+  method: isotonic
+  artifact_path: null
+
+governance:
+  require_plan_approval: true
+  require_input_hash: true
+  require_ontology_version: true
+  allow_arbitrary_sql: false
+  allow_arbitrary_python: false
+
+execution:
+  primary_backend: duckdb
+  secondary_backend: polars
+  distributed_backend: ray
+  distributed_enabled: false
+  memory_limit: 2GB
+  max_workers: 4
+
+evolution:
+  feedback_enabled: true
+  active_learning_enabled: true
+  automatic_model_publication: false
+  automatic_ontology_publication: false
