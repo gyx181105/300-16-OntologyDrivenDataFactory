@@ -349,3 +349,70 @@ async def approve_gir_job(project_id:str,dataset_id:str,job_id:str,body:ApproveG
         if changed.rowcount!=1:
             raise HTTPException(409,"Job already changed")
         return {"id":job_id,"status":"approved","approval":approval}
+
+
+from app.models.result_v2 import GovernanceResultV2
+from app.services.execution_v2 import execute_saved
+import logging
+
+@router.post("/{dataset_id}/gir-v2/jobs/{job_id}/execute")
+async def execute_gir_job(project_id:str,dataset_id:str,job_id:str,body:ApproveGirV2,request:Request):
+    actor=await current_user(request)
+    # 当前沿用管理员执行权限；不向普通审核员开放执行。
+    if actor["role"]!="admin":
+        raise HTTPException(403,"Administrator required")
+    db=request.app.state.database
+    storage=request.app.state.settings.storage
+    async with db.session() as session:
+        dataset=await scoped_dataset(session,project_id,dataset_id)
+        job=await session.scalar(select(GovernanceJobV2).where(GovernanceJobV2.id==job_id,GovernanceJobV2.dataset_id==dataset_id))
+        if job is None:
+            raise HTTPException(404,"Job not found")
+        if job.status!="approved" or job.execution_hash!=body.execution_hash or not job.approval_json:
+            raise HTTPException(409,"Approved job required")
+        policy=PolicySnapshot.model_validate_json(job.policy_json)
+        saved=json.loads(job.preview_json)
+        approval_json=job.approval_json
+        table=await run_in_threadpool(load_snapshot,storage.datasets_dir,dataset)
+    preview=await gir_v2_preview(project_id,dataset_id,policy,request)
+    if preview["execution_hash"]!=body.execution_hash or saved["execution_hash"]!=body.execution_hash:
+        raise HTTPException(409,"Plan changed; compile again")
+    async with db.transaction() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        changed=await session.execute(update(GovernanceJobV2).where(GovernanceJobV2.id==job_id,
+            GovernanceJobV2.dataset_id==dataset_id,GovernanceJobV2.status=="approved",
+            GovernanceJobV2.execution_hash==body.execution_hash).values(status="running"))
+        if changed.rowcount!=1:
+            raise HTTPException(409,"Job already changed")
+    try:
+        report=await run_in_threadpool(execute_saved,preview=saved,approval_json=approval_json,table=table,
+            project_id=project_id,dataset_id=dataset_id,job_id=job_id,root=storage.artifacts_dir)
+        async with db.transaction() as session:
+            changed=await session.execute(update(GovernanceJobV2).where(GovernanceJobV2.id==job_id,
+                GovernanceJobV2.status=="running").values(status="validated"))
+            if changed.rowcount!=1:
+                raise RuntimeError("Execution state changed")
+            session.add(GovernanceResultV2(job_id=job_id,report_json=json.dumps(report,ensure_ascii=False)))
+        return {"id":job_id,"status":"validated","quality":report["quality"]}
+    except Exception:
+        logging.getLogger(__name__).error("GIR V2 execution failed: job=%s",job_id)
+        async with db.transaction() as session:
+            await session.execute(update(GovernanceJobV2).where(GovernanceJobV2.id==job_id,
+                GovernanceJobV2.status=="running").values(status="failed"))
+        raise HTTPException(500,"Governance execution failed") from None
+
+@router.get("/{dataset_id}/gir-v2/jobs/{job_id}/result")
+async def gir_job_result(project_id:str,dataset_id:str,job_id:str,request:Request):
+    actor=await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        result=await session.scalar(select(GovernanceResultV2).join(GovernanceJobV2,
+            GovernanceResultV2.job_id==GovernanceJobV2.id).where(GovernanceJobV2.id==job_id,
+            GovernanceJobV2.dataset_id==dataset_id,GovernanceJobV2.status=="validated"))
+        if result is None:
+            raise HTTPException(404,"Result not available")
+        report=json.loads(result.report_json)
+        # 只暴露统计及血缘；隔离文件和存储路径不通过此接口返回。
+        return {"quality":report["quality"],"lineage":report["lineage"]}
