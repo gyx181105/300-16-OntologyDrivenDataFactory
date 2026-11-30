@@ -767,8 +767,21 @@ async def http_exception_handler(
         ErrorCode.HTTP_ERROR,
     )
 
-    # 不直接返回 exc.detail。
-    # 第三方组件可能在 detail 中包含敏感数据。
+    # 默认不回传 detail，避免第三方异常泄漏。
+    # 对本服务主动抛出的短字符串 detail（如 CSV 校验），允许安全回传。
+    registry_spec = ERROR_REGISTRY[code]
+    detail = exc.detail
+    if (
+        isinstance(detail, str)
+        and 0 < len(detail) <= 200
+        and "\n" not in detail
+        and "Traceback" not in detail
+    ):
+        from dataclasses import replace
+
+        spec = replace(registry_spec, message=detail)
+    else:
+        spec = registry_spec
 
     log.bind(
         request_id=request_id,
@@ -779,7 +792,7 @@ async def http_exception_handler(
     )
 
     return build_error_response(
-        ERROR_REGISTRY[code],
+        spec,
         request_id,
         status_code=exc.status_code,
         headers=exc.headers,

@@ -7,7 +7,7 @@ export async function listDatasets(projectId: string, signal?: AbortSignal): Pro
   return (await apiClient.get<Dataset[]>(path(projectId), { signal })).data
 }
 export async function uploadDataset(projectId: string, name: string, file: File, signal?: AbortSignal): Promise<Dataset> {
-  if (file.size > 8 * 1024 ** 2 || !file.name.toLowerCase().endsWith(".csv")) throw new ApiError("请选择不超过 8 MiB 的 CSV 文件")
+  if (!file.name.toLowerCase().endsWith(".csv")) throw new ApiError("请选择 CSV 文件")
   const form = new FormData()
   form.append("name", name)
   form.append("file", file)

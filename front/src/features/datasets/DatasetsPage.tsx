@@ -31,7 +31,7 @@ function ProjectDatasets({ projectId }: { projectId: string }) {
   return <div className="space-y-4">
     <form onSubmit={submit} className="space-y-3 rounded-md border p-4">
       <h2 className="font-medium">导入 CSV 数据集</h2>
-      <p className="text-xs text-muted-foreground">仅限 CSV，最大 8 MiB。研发环境请使用合成或脱敏数据。</p>
+      <p className="text-xs text-muted-foreground">仅限 CSV。研发环境请使用合成或脱敏数据。</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2"><Label htmlFor="dataset-name">数据集名称</Label><Input id="dataset-name" required maxLength={200} value={name} disabled={upload.isPending} onChange={e => setName(e.target.value)} /></div>
         <div className="space-y-2"><Label htmlFor="dataset-file">CSV 文件</Label><Input key={inputKey} id="dataset-file" type="file" accept=".csv,text/csv" required disabled={upload.isPending} onChange={e => setFile(e.target.files?.[0] ?? null)} /></div>

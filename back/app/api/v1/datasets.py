@@ -20,15 +20,17 @@ async def listing(project_id: str, request: Request):
 async def upload(project_id: str, request: Request, file: UploadFile = File(...),
                  name: str = Form(..., min_length=1, max_length=200)):
     try:
-        payload = await file.read(8*1024**2+1)
+        payload = await file.read()
         async with request.app.state.database.transaction() as session:
             if not await get_project(session, project_id):
                 raise HTTPException(404, "Project not found")
             d = await import_csv(session, request.app.state.settings.storage.datasets_dir,
                                  project_id, name, payload)
             return view(d)
-    except (ValueError, csv.Error):
-        raise HTTPException(422, "Invalid CSV or import budget exceeded") from None
+    except (ValueError, csv.Error, UnicodeError) as exc:
+        # Keep detail short and non-sensitive for operators.
+        detail = str(exc).strip() or "Invalid CSV"
+        raise HTTPException(422, detail[:200]) from None
     finally:
         await file.close()
 
