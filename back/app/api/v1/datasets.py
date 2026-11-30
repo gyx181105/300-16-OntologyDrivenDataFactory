@@ -560,7 +560,7 @@ async def cognitive_review(project_id:str,dataset_id:str,body:SirReviewRequest,r
 
 
 from odge.evolution.learning_factory import build_training
-from app.services.asset_v2 import verify_asset
+from app.services.asset_v2 import asset_preview
 
 @router.get("/{dataset_id}/learning-factory")
 async def learning_factory(project_id:str,dataset_id:str,request:Request):
@@ -574,7 +574,7 @@ async def learning_factory(project_id:str,dataset_id:str,request:Request):
     return await run_in_threadpool(build_training,records,project_id,snapshot)
 
 @router.get("/{dataset_id}/gir-v2/assets/{asset_id}/detail")
-async def asset_detail(project_id:str,dataset_id:str,asset_id:str,request:Request):
+async def asset_detail(project_id:str,dataset_id:str,asset_id:str,request:Request,offset:int=0):
     actor=await current_user(request)
     if actor["role"] not in ("admin","reviewer"):
         raise HTTPException(403,"Reviewer required")
@@ -594,7 +594,7 @@ async def asset_detail(project_id:str,dataset_id:str,asset_id:str,request:Reques
         try:
             if artifact["sha256"]!=manifest["sha256"] or artifact["rows"]!=manifest["rows"]:
                 raise ValueError("Manifest mismatch")
-            await run_in_threadpool(verify_asset,request.app.state.settings.storage.artifacts_dir,artifact)
+            preview=await run_in_threadpool(asset_preview,request.app.state.settings.storage.artifacts_dir,artifact,offset,20)
         except (ValueError,OSError):
             raise HTTPException(409,"Asset integrity check failed") from None
-        return {"asset":asset_view(asset),"quality":report["quality"],"lineage":report["lineage"],"integrity":"verified"}
+        return {"asset":asset_view(asset),"quality":report["quality"],"lineage":report["lineage"],"integrity":"verified","preview":preview}
