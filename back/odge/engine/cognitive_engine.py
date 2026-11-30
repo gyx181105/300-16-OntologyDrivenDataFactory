@@ -29,7 +29,7 @@ class CognitiveEngine:
     def __init__(self, pipeline):
         self.pipeline = pipeline
 
-    def inspect(self, *, scope, snapshot, snapshot_id: str, field, reviewed_records=()):
+    def inspect(self, *, scope, snapshot, snapshot_id: str, field, reviewed_records=(), reasoning_enabled=True):
         from odge.evidence.collector import collect_retrieval
         from infrastructure.model_gateway.router import route_reasoning
         if (scope.ontology_id, scope.ontology_version) != (snapshot.ontology_id, snapshot.version):
@@ -43,7 +43,7 @@ class CognitiveEngine:
             raise ValueError("Unknown retrieved concept")
         evidence = collect_retrieval(hits) + memory
         semantic = field.initial_semantic
-        if concepts:
+        if concepts and reasoning_enabled:
             prediction, channel = route_reasoning(self.pipeline.gateway, field, concepts)
             if prediction.uncertainty == "low":
                 semantic = prediction.semantic_type
