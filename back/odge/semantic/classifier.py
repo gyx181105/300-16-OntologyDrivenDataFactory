@@ -7,7 +7,7 @@ from .evidence_fusion import fuse
 from .name_parser import composed_type
 from .models import SemanticCandidate, SemanticResult
 from .type_system import DEFAULT_TYPES, SemanticType, TypeDefinition
-from .unknown_detection import decide
+from .unknown_detection import assess
 
 class SemanticClassifier:
     def __init__(self, definitions: tuple[TypeDefinition, ...] = DEFAULT_TYPES,
@@ -43,7 +43,7 @@ class SemanticClassifier:
                 evidence={"lexical": lexical, "pattern": pattern, "physical": physical,
                           "context": contextual, "composition": composition, **fusion}))
         candidates.sort(key=lambda c: (-c.score, c.kind.value))
-        kind, reason = decide(candidates, threshold=self.threshold, margin=self.margin)
+        kind, uncertainty = assess(candidates, threshold=self.threshold, margin=self.margin)
         return SemanticResult(ordinal=field.ordinal, name=field.name, kind=kind,
-                              candidates=candidates[:self.top_k], review_required=True, reason=reason,
+                              candidates=candidates[:self.top_k], review_required=True, reason=uncertainty.reason, uncertainty=uncertainty,
                               descriptor=describe(field, kind))
