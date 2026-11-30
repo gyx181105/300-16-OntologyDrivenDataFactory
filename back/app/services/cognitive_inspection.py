@@ -3,6 +3,7 @@ import time
 import hashlib
 import json
 import atexit
+from odge.evaluation.telemetry import delta
 from odge.retrieval.index_manager import IndexManager
 from odge.context.builder import build_graph
 from odge.context.features import context_features
@@ -61,13 +62,18 @@ def inspect_cognitive(root,dataset,snapshot,project_id,records,offset,limit):
             raise ValueError("Ontology index budget exceeded")
         started=time.perf_counter()
         profile=inspect_snapshot(root,dataset)
+        profile_elapsed=time.perf_counter()-started
+        context_started=time.perf_counter()
         selected=profile.fields[offset:offset+limit]
         scope=IndexScope(project_id=project_id,ontology_id=snapshot.ontology_id,
             ontology_version=snapshot.version,index_revision=index_revision(snapshot,config))
         classifier=SemanticClassifier()
         first={f.ordinal:classifier.recognize(f) for f in profile.fields}
         context=context_features(build_graph(profile),first)
+        context_elapsed=time.perf_counter()-context_started
         gateway,reused=runtime(config)
+        before=gateway.observation_snapshot()
+        index_started=time.perf_counter()
         index_root=root.parent/"indexes"/"heae-v2"
         manager=IndexManager(index_root/"manifests")
         with QdrantHybridStore(path=index_root/"vectors") as store:
@@ -80,6 +86,7 @@ def inspect_cognitive(root,dataset,snapshot,project_id,records,offset,limit):
                     points_selector=models.FilterSelector(filter=store._scope_filter(scope)),wait=True)
                 pipeline.build_index(scope,[ConceptDocument(concept_id=c.concept_id,
                     document=c.label+" "+" ".join(c.aliases)) for c in snapshot.concepts])
+            index_elapsed=time.perf_counter()-index_started
             engine=CognitiveEngine(pipeline)
             fields=[]
             for f in selected:
@@ -90,7 +97,12 @@ def inspect_cognitive(root,dataset,snapshot,project_id,records,offset,limit):
                 result=engine.inspect(scope=scope,snapshot=snapshot,snapshot_id=dataset.id,
                     field=field,reviewed_records=records,reasoning_enabled=reasoning,profile_evidence=profile_support(snapshot,f,recognized,context.get(f.ordinal,{})))
                 fields.append({"name":f.name,"sir":result,"elapsed_seconds":time.perf_counter()-field_started})
-            return {"fields":fields,"offset":offset,"total":len(profile.fields),
+            telemetry=delta(before,gateway.observation_snapshot())
+            telemetry["stages"]={"profiling":profile_elapsed,"context":context_elapsed,"index":index_elapsed,
+                "fields":sum(f["elapsed_seconds"] for f in fields)}
+            telemetry["models"]={slot:{"provider":getattr(config,slot).provider,"model":getattr(config,slot).model}
+                for slot in ("embedding","reranker","semantic_llm","expert_llm")}
+            return {"telemetry":telemetry,"fields":fields,"offset":offset,"total":len(profile.fields),
                 "reasoning_enabled":reasoning,"mode":"local_only","elapsed_seconds":time.perf_counter()-started,
                 "index_reused":index_hit,"runtime_reused":reused,"usage":gateway.usage_report()}
     except Exception:
