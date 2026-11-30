@@ -29,17 +29,19 @@ class CognitiveEngine:
     def __init__(self, pipeline):
         self.pipeline = pipeline
 
-    def inspect(self, *, scope, snapshot, snapshot_id: str, field):
+    def inspect(self, *, scope, snapshot, snapshot_id: str, field, reviewed_records=()):
         from odge.evidence.collector import collect_retrieval
         from infrastructure.model_gateway.router import route_reasoning
         if (scope.ontology_id, scope.ontology_version) != (snapshot.ontology_id, snapshot.version):
             raise ValueError("Ontology scope mismatch")
         hits = self.pipeline.retrieve(scope, field.render())
-        ids = {hit.concept_id for hit in hits}
+        from odge.evidence.memory import collect_memory
+        memory = collect_memory(reviewed_records, scope.project_id, snapshot, field)
+        ids = {hit.concept_id for hit in hits} | {item.concept_id for item in memory}
         concepts = [c for c in snapshot.concepts if c.concept_id in ids]
         if ids != {c.concept_id for c in concepts}:
             raise ValueError("Unknown retrieved concept")
-        evidence = collect_retrieval(hits)
+        evidence = collect_retrieval(hits) + memory
         semantic = field.initial_semantic
         if concepts:
             prediction, channel = route_reasoning(self.pipeline.gateway, field, concepts)
