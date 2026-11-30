@@ -36,7 +36,9 @@ def summarize(total_fields, batches):
                     reasons.append("expected_candidate_not_selected")
         if review is not None and expected is None and predicted is not None:
             reasons.append("proposal_rejected")
-        rows.append({"diagnostics":reasons,"decision_reason":decision["reason"],
+        recognition=sir.get("semantic_recognition") or {}
+        uncertainty=recognition.get("uncertainty")
+        rows.append({"semantic_uncertainty":uncertainty,"diagnostics":reasons,"decision_reason":decision["reason"],
             "candidate_ids":[c["concept_id"] for c in candidates],
             "algorithm_version":sir.get("algorithm_version"),
             "field_id":field_id,"batch_id":batch_id,"name":item["name"],
@@ -68,4 +70,5 @@ def summarize(total_fields, batches):
         "latency_samples":len(times),"mean_seconds":sum(times)/len(times) if times else None,
         "p95_seconds":times[ceil(.95*len(times))-1] if times else None,
         "diagnostic_counts":dict(Counter(reason for row in rows for reason in row["diagnostics"])),
+        "semantic_status_counts":dict(Counter((r["semantic_uncertainty"] or {}).get("status","unrecorded") for r in rows)),
         "fields":rows}
