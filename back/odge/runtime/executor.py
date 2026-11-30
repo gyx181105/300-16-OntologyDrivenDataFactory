@@ -41,7 +41,8 @@ def execute(plan: GovernancePlan, schema: dict[str, str], table: pa.Table, *,
                     outcomes.append(RuleOutcome(rule.rule_id, tuple(row[0] for row in cursor.fetchall())))
                 checkpoint = Checkpoint(digest, compiled.plan_hash, checkpoint.completed_rules + 1)
             columns = ", ".join(quote_identifier(n) for n in names)
-            transformed = conn.execute(f'SELECT {columns} FROM work ORDER BY "__odge_row_id"').fetch_arrow_table()
+            transformed = conn.execute(f'SELECT {columns} FROM work ORDER BY "__odge_row_id"').to_arrow_table()
+
     failures = rejected_rows(tuple(outcomes), table.num_rows)
     bad = set(failures)
     processed = transformed.take(pa.array([i for i in range(table.num_rows) if i not in bad], type=pa.int64()))
