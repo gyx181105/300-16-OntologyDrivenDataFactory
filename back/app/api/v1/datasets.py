@@ -510,6 +510,9 @@ async def cognitive_v2(project_id:str,dataset_id:str,body:CognitiveRequest,reque
             current_snapshot=await project_ontology(request,await get_project(session,project_id))
             if current.content_hash!=dataset.content_hash or ontology_digest(current_snapshot)!=ontology_digest(snapshot):
                 raise HTTPException(409,"Source changed during analysis")
+            # 遥测只保存一次，避免按字段重复累计费用和调用次数。
+            if result["fields"]:
+                result["fields"][0]["batch_telemetry"]=result["telemetry"]
             batch=SirBatchV2(project_id=project_id,dataset_id=dataset_id,input_hash=dataset.content_hash,
                 ontology_hash=ontology_digest(snapshot),payload=json.dumps(jsonable_encoder(result["fields"]),ensure_ascii=False))
             session.add(batch)
