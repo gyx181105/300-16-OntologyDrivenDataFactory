@@ -3,6 +3,7 @@ import time
 import hashlib
 import json
 import atexit
+from datetime import datetime, timezone
 from odge.evaluation.telemetry import delta
 from odge.retrieval.index_manager import IndexManager
 from odge.context.builder import build_graph
@@ -102,6 +103,15 @@ def inspect_cognitive(root,dataset,snapshot,project_id,records,offset,limit):
                 "fields":sum(f["elapsed_seconds"] for f in fields)}
             telemetry["models"]={slot:{"provider":getattr(config,slot).provider,"model":getattr(config,slot).model}
                 for slot in ("embedding","reranker","semantic_llm","expert_llm")}
+            telemetry["snapshot"]={"recorded_at":datetime.now(timezone.utc).isoformat(),
+                "dataset_id":dataset.id,"input_hash":dataset.content_hash,
+                "ontology_id":snapshot.ontology_id,"ontology_version":snapshot.version,
+                "index_revision":scope.index_revision,"reasoning_enabled":reasoning,
+                "runtime_reused":reused,"index_reused":index_hit,
+                "configuration_hash":hashlib.sha256(json.dumps({
+                    slot:getattr(config,slot).model_dump(mode="json",exclude={"api_key","api_key_env","base_url"})
+                    for slot in ("embedding","reranker","semantic_llm","expert_llm")
+                },sort_keys=True).encode()).hexdigest()}
             return {"telemetry":telemetry,"fields":fields,"offset":offset,"total":len(profile.fields),
                 "reasoning_enabled":reasoning,"mode":"local_only","elapsed_seconds":time.perf_counter()-started,
                 "index_reused":index_hit,"runtime_reused":reused,"usage":gateway.usage_report()}
