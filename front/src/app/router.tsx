@@ -1,3 +1,4 @@
+import { LineagePage } from "@/features/lineage/LineagePage"
 import { ProductionPage } from "@/features/dashboard/ProductionPage"
 import { LearningPage } from "@/features/evolution/LearningPage"
 import { CognitivePage } from "@/features/semantics/CognitivePage"
@@ -308,7 +309,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         description: "追踪数据来源、转换规则与处理过程",
         group: "quality",
         icon: GitBranch,
-        status: "planned",
+        status: "partial",
       },
       {
         id: "exports",
@@ -482,14 +483,14 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
           return {
             id: route.id,
             index: true,
-            element: route.id === "production" ? <ProductionPage /> : route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "learning-factory" ? <LearningPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "cognitive-v2" ? <CognitivePage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
+            element: route.id === "production" ? <ProductionPage /> : route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "learning-factory" ? <LearningPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "cognitive-v2" ? <CognitivePage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "lineage" ? <LineagePage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
           }
         }
     
         return {
           id: route.id,
           path: route.path.slice(1),
-          element: route.id === "production" ? <ProductionPage /> : route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "learning-factory" ? <LearningPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "cognitive-v2" ? <CognitivePage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
+          element: route.id === "production" ? <ProductionPage /> : route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "learning-factory" ? <LearningPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "cognitive-v2" ? <CognitivePage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "lineage" ? <LineagePage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
         }
       }
     )
