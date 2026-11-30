@@ -501,8 +501,21 @@ async def cognitive_v2(project_id:str,dataset_id:str,body:CognitiveRequest,reque
         snapshot=await project_ontology(request,await get_project(session,project_id))
         records=await project_feedback(session,project_id)
     try:
-        return await run_in_threadpool(inspect_cognitive,request.app.state.settings.storage.datasets_dir,
+        result=await run_in_threadpool(inspect_cognitive,request.app.state.settings.storage.datasets_dir,
             dataset,snapshot,project_id,records,body.offset,body.limit)
+        async with request.app.state.database.transaction() as session:
+            current=await scoped_dataset(session,project_id,dataset_id)
+            current_snapshot=await project_ontology(request,await get_project(session,project_id))
+            if current.content_hash!=dataset.content_hash or ontology_digest(current_snapshot)!=ontology_digest(snapshot):
+                raise HTTPException(409,"Source changed during analysis")
+            batch=SirBatchV2(project_id=project_id,dataset_id=dataset_id,input_hash=dataset.content_hash,
+                ontology_hash=ontology_digest(snapshot),payload=json.dumps(jsonable_encoder(result["fields"]),ensure_ascii=False))
+            session.add(batch)
+            await session.flush()
+            result["batch_id"]=batch.id
+        return result
+    except HTTPException:
+        raise
     except PermissionError:
         raise HTTPException(403,"Local embedding and reranker required") from None
     except BlockingIOError:
@@ -511,3 +524,36 @@ async def cognitive_v2(project_id:str,dataset_id:str,body:CognitiveRequest,reque
         raise HTTPException(422,"Cognitive inspection budget or input invalid") from None
     except Exception:
         raise HTTPException(503,"Local model inspection unavailable") from None
+
+
+from app.models.sir_v2 import SirBatchV2
+from app.services.sir_review_v2 import ontology_digest, review_sir
+
+class SirReviewRequest(FeedbackRequest):
+    batch_id: str = Field(min_length=1,max_length=64)
+
+@router.post("/{dataset_id}/cognitive-v2/review",status_code=201)
+async def cognitive_review(project_id:str,dataset_id:str,body:SirReviewRequest,request:Request):
+    actor=await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.transaction() as session:
+        dataset=await scoped_dataset(session,project_id,dataset_id)
+        snapshot=await project_ontology(request,await get_project(session,project_id))
+        batch=await session.scalar(select(SirBatchV2).where(SirBatchV2.id==body.batch_id,
+            SirBatchV2.project_id==project_id,SirBatchV2.dataset_id==dataset_id))
+        if batch is None:
+            raise HTTPException(404,"Analysis batch not found")
+        if batch.input_hash!=dataset.content_hash or batch.ontology_hash!=ontology_digest(snapshot) or body.ontology_version!=snapshot.version:
+            raise HTTPException(409,"Analysis snapshot changed")
+        item=next((f for f in json.loads(batch.payload) if f["sir"]["field_id"]==body.field_id),None)
+        if item is None:
+            raise HTTPException(422,"Field not in analysis batch")
+        try:
+            feedback=review_sir(sir=item["sir"],name=item["name"],snapshot=snapshot,dataset=dataset,
+                project_id=project_id,reviewer_id=actor["id"],feedback_id=uuid4().hex,
+                decision=body.decision,concept_id=body.concept_id)
+        except ValueError:
+            raise HTTPException(422,"Invalid SIR review") from None
+        session.add(MappingFeedback(project_id=project_id,dataset_id=dataset_id,field_id=body.field_id,payload=feedback.model_dump_json()))
+        return feedback
