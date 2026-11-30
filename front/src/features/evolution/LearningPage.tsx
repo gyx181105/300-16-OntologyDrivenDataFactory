@@ -1,0 +1,31 @@
+import {useState} from "react"
+import {useQuery} from "@tanstack/react-query"
+import {Link} from "react-router-dom"
+import {WorkspaceLayout} from "@/layouts/WorkspaceLayout"
+import {DatasetSelector} from "@/features/metadata/DatasetSelector"
+import {apiClient} from "@/api/client"
+import {Button} from "@/components/ui/button"
+import {BrainCircuit,Database,ArrowRight,RefreshCw} from "lucide-react"
+
+type Sample={query:string;physical_type:string;positive_id:string;positive:string;negative_candidates:{concept_id:string;text:string}[];negative_status:string;split:string;feedback_ids:string[]}
+type Report={ontology_id:string;ontology_version:string;review_count:number;rejected_count:number;excluded_groups:number;sample_count:number;splits:Record<string,number>;samples:Sample[];memory:{field:string;physical_type:string;concept_id:string;support:number;feedback_ids:string[]}[]}
+function Factory({projectId,datasetId}:{projectId:string;datasetId:string}){
+ const q=useQuery({queryKey:["learning-factory",projectId,datasetId],queryFn:async()=>(await apiClient.get<Report>("/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/learning-factory")).data})
+ const [tab,setTab]=useState("samples")
+ const [filter,setFilter]=useState("")
+ const [page,setPage]=useState(0)
+ const r=q.data
+ const rows=r?.samples.filter(s=>(s.query+" "+s.positive_id+" "+s.positive+" "+s.split).toLowerCase().includes(filter.toLowerCase()))??[]
+ function download(){if(!r)return;const blob=new Blob([JSON.stringify(r,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="learning-dataset.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ return <div className="space-y-5">
+ <section className="border rounded-lg p-5 space-y-3"><div className="flex items-center gap-2"><BrainCircuit size={20}/><h2 className="font-semibold">Learning Factory / 持续学习工厂</h2></div><p className="text-sm text-muted-foreground">选择数据集以确定本体版本；训练样本来自当前项目全部同版本人工审核记录，不包含原始单元格值。</p><div className="flex flex-wrap items-center gap-2 text-sm">{["人工审核","去重与冲突排除","训练样本","审核记忆回流"].map((s,i)=><div key={s} className="flex items-center gap-2">{i>0&&<ArrowRight size={14}/>}<span className="border rounded px-3 py-2">{s}</span></div>)}</div><div className="flex gap-3 items-center"><Button variant="outline" onClick={()=>void q.refetch()} disabled={q.isFetching}><RefreshCw size={14}/>重新构建</Button><Link className="text-sm underline" to="/cognitive-v2">前往智能语义审核</Link></div></section>
+ {q.isPending&&<p>正在构建训练样本…</p>}{q.isError&&<p role="alert" className="text-destructive">{q.error.message}</p>}
+ {r&&<><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[["有效审核",r.review_count],["可信训练样本",r.sample_count],["排除分组",r.excluded_groups],["可复用记忆",r.memory.length]].map(([k,v])=><div key={k} className="border rounded-lg p-4"><p className="text-xs text-muted-foreground">{k}</p><p className="text-3xl font-semibold tabular-nums">{v}</p></div>)}</div>
+ <section className="border rounded-lg p-4 space-y-3"><h3 className="font-medium">数据集划分 · {r.ontology_id} / {r.ontology_version}</h3><div className="flex h-3 rounded overflow-hidden bg-muted">{["train","validation","test"].map((s,i)=><div key={s} className={["bg-slate-700","bg-slate-400","bg-red-700"][i]} style={{width:(r.splits[s]??0)/Math.max(1,r.sample_count)*100+"%"}}/>)}</div><div className="grid grid-cols-3 text-sm">{["train","validation","test"].map(s=><div key={s}>{s}: {r.splits[s]??0}</div>)}</div><p className="text-xs text-muted-foreground">按规范字段名确定性划分；小样本可能出现空分区。负候选尚未经人工验证，不能直接作为真负标签。</p><Button disabled={!r.sample_count} onClick={download}>导出样本与记忆 JSON</Button></section>
+ <div className="flex flex-wrap gap-2">{[["samples","训练样本"],["memory","知识回流"],["guide","使用说明"]].map(([k,v])=><Button key={k} variant={tab===k?"default":"outline"} onClick={()=>{setTab(k??"samples");setPage(0)}}>{v}</Button>)}</div>
+ {tab==="samples"&&<section className="border rounded-lg p-4 space-y-3"><input className="border rounded p-2 bg-background text-sm w-full" placeholder="搜索字段、概念、分区" value={filter} onChange={e=>{setFilter(e.target.value);setPage(0)}}/>{rows.length===0&&<p className="text-sm text-muted-foreground">暂无可信样本，请先完成字段人工审核。</p>}{rows.slice(page*20,page*20+20).map(s=><article key={s.query+":"+s.physical_type} className="border rounded p-3 space-y-2"><div className="flex justify-between text-sm"><strong>{s.query}</strong><span>{s.split}</span></div><p className="text-sm">正样本：{s.positive} / {s.positive_id}</p><p className="text-xs text-muted-foreground">待验证负候选：{s.negative_candidates.map(n=>n.text+" ("+n.concept_id+")").join("、")||"无"}</p><p className="text-xs break-all">审核依据：{s.feedback_ids.join(", ")}</p></article>)}<div className="flex gap-2 items-center"><Button variant="outline" disabled={page===0} onClick={()=>setPage(p=>p-1)}>上一页</Button><span className="text-xs">{page+1} / {Math.max(1,Math.ceil(rows.length/20))}</span><Button variant="outline" disabled={(page+1)*20>=rows.length} onClick={()=>setPage(p=>p+1)}>下一页</Button></div></section>}
+ {tab==="memory"&&<section className="border rounded-lg p-4 space-y-3"><h3 className="font-medium flex gap-2"><Database size={16}/>可信映射记忆</h3><p className="text-sm text-muted-foreground">HEAE 下次分析自动读取同项目、同本体版本的审核记忆；仍需人工确认，不自动发布本体。</p><div className="max-h-96 overflow-auto"><table className="w-full text-left text-sm"><thead><tr><th>字段</th><th>概念</th><th>支持记录</th></tr></thead><tbody>{r.memory.map(m=><tr key={m.field+":"+m.physical_type} className="border-t"><td className="p-2">{m.field}</td><td>{m.concept_id}</td><td>{m.support}</td></tr>)}</tbody></table></div></section>}
+ {tab==="guide"&&<section className="border rounded-lg p-4 space-y-3 text-sm"><h3 className="font-medium">如何使用</h3><p>1. 在智能语义工作台接受、纠正或拒绝映射。</p><p>2. 返回此页重新构建，检查冲突排除和正样本。</p><p>3. 导出 JSON，用于后续标注与训练准备。</p><p>4. 导入另一份同名字段数据集，重新分析并查看 memory 证据。</p><p className="text-muted-foreground">模型微调、负样本审核、独立评估与模型发布尚未实现。当前知识回流不是模型参数更新。</p></section>}</>}
+ </div>
+}
+export function LearningPage(){return <WorkspaceLayout title="持续学习工厂" description="训练样本构建、可信知识回流与数据集管理"><DatasetSelector>{(projectId,datasetId)=><Factory key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}
