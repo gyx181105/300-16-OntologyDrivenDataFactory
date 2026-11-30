@@ -1,20 +1,30 @@
 """
 ODGE 2.0 Model Gateway。
 
-模型网关负责：
-1. 统一模型访问接口。
-2. 延迟初始化。
-3. 模型资源生命周期管理。
-4. 外部模型访问控制。
-5. 业务层与模型实现解耦。
+API First 模型网关。
 
-模型网关不负责最终语义映射决策。
+统一管理：
+1. Embedding API
+2. Reranker API
+3. Qwen Semantic API
+4. DeepSeek Expert API
+5. 模型配置
+6. 数据安全策略
+7. API 资源生命周期
+8. 调用统计
+
+当前外部模型仅允许可信合成数据任务使用。
 """
 
 import threading
 
-from dataclasses import dataclass
 from enum import StrEnum
+
+from .configuration import (
+    ModelConfig,
+    ModelsConfig,
+    load_models_config,
+)
 
 from .contracts import (
     EmbeddingResult,
@@ -22,60 +32,60 @@ from .contracts import (
     RerankResult,
 )
 
-from .providers.bge import BGEM3Provider
-
-from .providers.reranker import (
-    BGERerankerProvider,
+from .providers.api_client import (
+    ModelAPIClient,
 )
 
-from .providers.llama_cpp import (
-    LlamaCppProvider,
+from .providers.embedding_api import (
+    EmbeddingAPIProvider,
+)
+
+from .providers.reranker_api import (
+    RerankerAPIProvider,
+)
+
+from .providers.openai_compatible import (
+    OpenAICompatibleProvider,
 )
 
 
 class DataClassification(StrEnum):
-    """数据安全分类。"""
 
     SYNTHETIC = "synthetic"
+
     INTERNAL = "internal"
+
     SENSITIVE = "sensitive"
-
-
-@dataclass(frozen=True)
-class GatewayConfig:
-
-    device: str = "auto"
-
-    embedding_batch_size: int = 16
-
-    reranker_batch_size: int = 8
-
-    use_fp16: bool = False
-
-    local_llm_url: str = (
-        "http://127.0.0.1:8080/v1"
-    )
-
-    local_llm_model: str = "Qwen3-8B"
-
-    expert_llm_model: str = "deepseek-chat"
-
-    # 默认禁止外部模型调用。
-    external_api_enabled: bool = False
 
 
 class ModelGateway:
 
     def __init__(
         self,
-        config: GatewayConfig | None = None,
+        config: ModelsConfig | None = None,
+        *,
+        classification: DataClassification = (
+            DataClassification.INTERNAL
+        ),
     ):
 
-        self.config = config or GatewayConfig()
+        self.config = (
+            config
+            or load_models_config()
+        )
+
+        # 数据分类应由可信任务服务确定，
+        # 不能直接信任前端传入的分类。
+        self._classification = classification
+
+        self._clients = {}
 
         self._embedding = None
+
         self._reranker = None
-        self._local_llm = None
+
+        self._semantic_llm = None
+
         self._expert_llm = None
 
         self._closed = False
@@ -89,6 +99,57 @@ class ModelGateway:
                 "Model gateway is closed"
             )
 
+    def _authorize_external(self):
+        """
+        所有外部模型调用统一经过安全检查。
+
+        Embedding 和 Reranker 同样可能传输
+        敏感业务元数据，不能绕过安全策略。
+        """
+
+        self._ensure_open()
+
+        security = self.config.security
+
+        if not security.external_api_enabled:
+            raise PermissionError(
+                "External API access is disabled"
+            )
+
+        if (
+            self._classification
+            is not DataClassification.SYNTHETIC
+        ):
+            raise PermissionError(
+                "Only synthetic tasks are allowed"
+            )
+
+        if not security.synthetic_benchmark_allowed:
+            raise PermissionError(
+                "Synthetic benchmark is disabled"
+            )
+
+    def _get_client(
+        self,
+        config: ModelConfig,
+    ) -> ModelAPIClient:
+
+        key = (
+            config.provider,
+            config.api_key_env,
+            config.timeout_seconds,
+        )
+
+        if key not in self._clients:
+
+            self._clients[key] = ModelAPIClient(
+                provider=config.provider,
+                api_key=config.get_api_key(),
+                timeout=config.timeout_seconds,
+            )
+
+        return self._clients[key]
+
     def embed(
         self,
         documents: list[str],
@@ -96,16 +157,17 @@ class ModelGateway:
 
         with self._lock:
 
-            self._ensure_open()
+            self._authorize_external()
 
             if self._embedding is None:
 
-                self._embedding = BGEM3Provider(
-                    device=self.config.device,
-                    batch_size=(
-                        self.config.embedding_batch_size
-                    ),
-                    use_fp16=self.config.use_fp16,
+                config = self.config.embedding
+
+                self._embedding = (
+                    EmbeddingAPIProvider(
+                        config,
+                        self._get_client(config),
+                    )
                 )
 
             return self._embedding.encode(
@@ -122,16 +184,17 @@ class ModelGateway:
 
         with self._lock:
 
-            self._ensure_open()
+            self._authorize_external()
 
             if self._reranker is None:
 
-                self._reranker = BGERerankerProvider(
-                    device=self.config.device,
-                    batch_size=(
-                        self.config.reranker_batch_size
-                    ),
-                    use_fp16=self.config.use_fp16,
+                config = self.config.reranker
+
+                self._reranker = (
+                    RerankerAPIProvider(
+                        config,
+                        self._get_client(config),
+                    )
                 )
 
             return self._reranker.rerank(
@@ -140,7 +203,7 @@ class ModelGateway:
                 top_k=top_k,
             )
 
-    def reason_local(
+    def reason_semantic(
         self,
         system_prompt: str,
         payload: dict,
@@ -148,20 +211,20 @@ class ModelGateway:
 
         with self._lock:
 
-            self._ensure_open()
+            self._authorize_external()
 
-            if self._local_llm is None:
+            if self._semantic_llm is None:
 
-                self._local_llm = LlamaCppProvider(
-                    base_url=(
-                        self.config.local_llm_url
-                    ),
-                    model=(
-                        self.config.local_llm_model
-                    ),
+                config = self.config.semantic_llm
+
+                self._semantic_llm = (
+                    OpenAICompatibleProvider(
+                        config,
+                        self._get_client(config),
+                    )
                 )
 
-            return self._local_llm.complete_json(
+            return self._semantic_llm.complete_json(
                 system_prompt,
                 payload,
             )
@@ -170,45 +233,40 @@ class ModelGateway:
         self,
         system_prompt: str,
         payload: dict,
-        *,
-        classification: DataClassification,
     ) -> dict:
-
-        # 当前只开放合成数据的专家模型推理。
-        # 医院真实数据不得通过此入口发送。
-        if not self.config.external_api_enabled:
-
-            raise PermissionError(
-                "External model access is disabled"
-            )
-
-        if classification is not DataClassification.SYNTHETIC:
-
-            raise PermissionError(
-                "Only synthetic data may use expert API"
-            )
 
         with self._lock:
 
-            self._ensure_open()
+            self._authorize_external()
 
             if self._expert_llm is None:
 
-                # 复用现有经过真实 API 验证的实现。
-                from infrastructure.llm.deepseek import (
-                    DeepSeekProvider,
-                )
+                config = self.config.expert_llm
 
-                self._expert_llm = DeepSeekProvider(
-                    model=self.config.expert_llm_model,
-                    max_requests=200,
-                    max_tokens=4096,
+                self._expert_llm = (
+                    OpenAICompatibleProvider(
+                        config,
+                        self._get_client(config),
+                    )
                 )
 
             return self._expert_llm.complete_json(
                 system_prompt,
                 payload,
             )
+
+    def usage_report(self) -> list[dict]:
+
+        with self._lock:
+
+            return [
+                {
+                    "provider": key[0],
+                    **client.usage_report(),
+                }
+                for key, client
+                in self._clients.items()
+            ]
 
     def close(self):
 
@@ -217,21 +275,25 @@ class ModelGateway:
             if self._closed:
                 return
 
-            if self._local_llm is not None:
-                self._local_llm.close()
+            for client in self._clients.values():
+                client.close()
 
-            if self._expert_llm is not None:
-                self._expert_llm.close()
+            self._clients.clear()
 
             self._embedding = None
+
             self._reranker = None
-            self._local_llm = None
+
+            self._semantic_llm = None
+
             self._expert_llm = None
 
             self._closed = True
 
     def __enter__(self):
+
         self._ensure_open()
+
         return self
 
     def __exit__(
@@ -240,4 +302,5 @@ class ModelGateway:
         exc_value,
         traceback,
     ):
+
         self.close()

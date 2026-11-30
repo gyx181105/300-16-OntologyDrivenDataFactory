@@ -19,6 +19,7 @@ class ModelTask(StrEnum):
     EMBEDDING = "embedding"
     RERANK = "rerank"
     REASONING = "reasoning"
+    
 
 
 class ModelProvider(StrEnum):
@@ -29,6 +30,8 @@ class ModelProvider(StrEnum):
     DEEPSEEK = "deepseek"
     VLLM = "vllm"
     MLX = "mlx"
+    SILICONFLOW = "siliconflow"
+    DASHSCOPE = "dashscope"
     TRANSFORMERS = "transformers"
 
 
@@ -40,6 +43,7 @@ class ModelPrecision(StrEnum):
     BF16 = "bf16"
     INT8 = "int8"
     INT4 = "int4"
+    UNKNOWN = "unknown"
 
 
 class QuantizationFormat(StrEnum):
