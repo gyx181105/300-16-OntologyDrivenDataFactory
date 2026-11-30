@@ -1,3 +1,4 @@
+import { EvolutionPage } from "@/features/evolution/EvolutionPage"
 
 import {
       createBrowserRouter,
@@ -455,14 +456,14 @@ import { DatasetsPage } from "@/features/datasets/DatasetsPage"
           return {
             id: route.id,
             index: true,
-            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : <RoutePlaceholder route={route} />,
+            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : <RoutePlaceholder route={route} />,
           }
         }
     
         return {
           id: route.id,
           path: route.path.slice(1),
-          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : <RoutePlaceholder route={route} />,
+          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : <RoutePlaceholder route={route} />,
         }
       }
     )
