@@ -17,6 +17,32 @@ API First 模型网关。
 """
 
 import threading
+import time
+from functools import wraps
+
+def observed(slot):
+    """记录网关逻辑调用与缓存命中，不记录请求内容。"""
+    def decorate(fn):
+        @wraps(fn)
+        def wrapped(self, *args, **kwargs):
+            with self._lock:
+                started=time.perf_counter()
+                hits=self.cache_hits
+                failed=0
+                try:
+                    return fn(self,*args,**kwargs)
+                except Exception:
+                    failed=1
+                    raise
+                finally:
+                    stats=self._observations.setdefault(slot, {"calls":0,"failed":0,"cache_hits":0,"elapsed_seconds":0.0})
+                    stats["calls"]+=1
+                    stats["failed"]+=failed
+                    stats["cache_hits"]+=self.cache_hits-hits
+                    stats["elapsed_seconds"]+=time.perf_counter()-started
+        return wrapped
+    return decorate
+
 
 from enum import StrEnum
 
@@ -92,6 +118,7 @@ class ModelGateway:
             raise ValueError('Cache scope required')
         self._cache = cache
         self._cache_scope = cache_scope
+        self._observations = {}
         self.cache_hits = 0
         self.cache_misses = 0
 
@@ -249,6 +276,7 @@ class ModelGateway:
         )
         return result
 
+    @observed("embedding")
     def embed(
         self,
         documents: list[str],
@@ -299,6 +327,7 @@ class ModelGateway:
                 EmbeddingResult,
             )
 
+    @observed("reranker")
     def rerank(
         self,
         query: str,
@@ -359,6 +388,7 @@ class ModelGateway:
                 RerankResult,
             )
 
+    @observed("semantic_llm")
     def reason_semantic(
         self,
         system_prompt: str,
@@ -397,6 +427,7 @@ class ModelGateway:
                 "semantic", config, body, call
             )
 
+    @observed("expert_llm")
     def reason_expert(
         self,
         system_prompt: str,
@@ -434,6 +465,11 @@ class ModelGateway:
             return self._cached(
                 "expert", config, body, call
             )
+
+    def observation_snapshot(self):
+        with self._lock:
+            return {"slots": {slot: dict(stats) for slot,stats in self._observations.items()},
+                    "http": self.usage_report()}
 
     def usage_report(self) -> list[dict]:
 
