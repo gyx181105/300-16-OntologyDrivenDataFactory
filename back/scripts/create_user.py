@@ -15,8 +15,8 @@ async def main():
     if not username.strip() or len(username)>80:
         raise SystemExit("Invalid username")
     password=getpass("Password: ")
-    if not 12<=len(password)<=256 or password!=getpass("Confirm password: "):
-        raise SystemExit("Password mismatch or invalid length (12-256)")
+    if not 1<=len(password)<=256 or password!=getpass("Confirm password: "):
+        raise SystemExit("Password mismatch or invalid length (1-256)")
     db=DatabaseManager()
     await db.initialize()
     try:
