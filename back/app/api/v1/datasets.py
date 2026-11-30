@@ -557,3 +557,44 @@ async def cognitive_review(project_id:str,dataset_id:str,body:SirReviewRequest,r
             raise HTTPException(422,"Invalid SIR review") from None
         session.add(MappingFeedback(project_id=project_id,dataset_id=dataset_id,field_id=body.field_id,payload=feedback.model_dump_json()))
         return feedback
+
+
+from odge.evolution.learning_factory import build_training
+from app.services.asset_v2 import verify_asset
+
+@router.get("/{dataset_id}/learning-factory")
+async def learning_factory(project_id:str,dataset_id:str,request:Request):
+    actor=await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        snapshot=await project_ontology(request,await get_project(session,project_id))
+        records=await project_feedback(session,project_id)
+    return await run_in_threadpool(build_training,records,project_id,snapshot)
+
+@router.get("/{dataset_id}/gir-v2/assets/{asset_id}/detail")
+async def asset_detail(project_id:str,dataset_id:str,asset_id:str,request:Request):
+    actor=await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        row=(await session.execute(select(DataAssetV2,GovernanceResultV2)
+            .join(GovernanceJobV2,DataAssetV2.job_id==GovernanceJobV2.id)
+            .join(GovernanceResultV2,GovernanceResultV2.job_id==GovernanceJobV2.id)
+            .where(DataAssetV2.id==asset_id,GovernanceJobV2.dataset_id==dataset_id,
+                   GovernanceJobV2.status=="validated"))).first()
+        if row is None:
+            raise HTTPException(404,"Asset not found")
+        asset,result=row
+        report=json.loads(result.report_json)
+        manifest=json.loads(asset.manifest_json)
+        artifact=report["publication"]["artifacts"]["processed"]
+        try:
+            if artifact["sha256"]!=manifest["sha256"] or artifact["rows"]!=manifest["rows"]:
+                raise ValueError("Manifest mismatch")
+            await run_in_threadpool(verify_asset,request.app.state.settings.storage.artifacts_dir,artifact)
+        except (ValueError,OSError):
+            raise HTTPException(409,"Asset integrity check failed") from None
+        return {"asset":asset_view(asset),"quality":report["quality"],"lineage":report["lineage"],"integrity":"verified"}
