@@ -25,6 +25,9 @@ class SemanticClassifier:
             pattern = max(0.0, min(1.0, pattern))
             physical = float(field.inferred_type in d.physical_types)
             contextual = max(0.0, min(1.0, (context or {}).get(d.kind, 0.0)))
+            # 日期形状只能证明通用日期，不能证明出生日期等业务角色。
+            if not lexical and d.kind == SemanticType.BIRTH_DATE:
+                continue
             if not lexical and not pattern:
                 continue
             score = .65*lexical + .20*physical + .10*pattern + .05*contextual
