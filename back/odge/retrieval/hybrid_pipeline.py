@@ -67,10 +67,12 @@ class HybridRetrievalPipeline:
         self,
         gateway: ModelGateway,
         store: QdrantHybridStore,
+        index_manager=None,
     ):
 
         self.gateway = gateway
         self.store = store
+        self.index_manager = index_manager
         self._indexes = {}
         self._fusion = RRFFusion()
 
@@ -102,6 +104,8 @@ class HybridRetrievalPipeline:
             raise ValueError('Use a new index revision')
         if self.store.client.count(collection_name=self.store.collection, count_filter=self.store._scope_filter(scope), exact=True).count:
             raise ValueError('Index revision already exists; use a new revision')
+        if not concepts:
+            raise ValueError('Empty ontology index')
         total = 0
 
         for start in range(
@@ -140,6 +144,8 @@ class HybridRetrievalPipeline:
                 records,
             )
 
+        if self.index_manager is not None:
+            self.index_manager.publish(scope, self.gateway.config.embedding.model_dump(mode='json'), concepts)
         self._indexes[key] = BM25Retriever([LexicalDocument(x.concept_id, x.document) for x in concepts])
         return total
 
@@ -163,6 +169,13 @@ class HybridRetrievalPipeline:
 
         # 仅使用当前进程已完整构建的索引，避免读取半成品或旧模型向量。
         lexical = self._indexes.get(scope.model_dump_json())
+        if lexical is None and self.index_manager is not None:
+            docs = self.index_manager.load(scope, self.gateway.config.embedding.model_dump(mode="json"))
+            count = self.store.client.count(collection_name=self.store.collection, count_filter=self.store._scope_filter(scope), exact=True).count
+            if count != len(docs):
+                raise RuntimeError("Incomplete vector index")
+            lexical = BM25Retriever([LexicalDocument(**doc) for doc in docs])
+            self._indexes[scope.model_dump_json()] = lexical
         if lexical is None:
             raise RuntimeError('Build a fresh index revision before retrieval')
         encoded = self.gateway.embed(
