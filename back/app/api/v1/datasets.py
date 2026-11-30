@@ -416,3 +416,69 @@ async def gir_job_result(project_id:str,dataset_id:str,job_id:str,request:Reques
         report=json.loads(result.report_json)
         # 只暴露统计及血缘；隔离文件和存储路径不通过此接口返回。
         return {"quality":report["quality"],"lineage":report["lineage"]}
+
+
+from app.models.asset_v2 import DataAssetV2
+from app.services.asset_v2 import asset_schema
+from sqlalchemy.exc import IntegrityError
+
+class PublishAssetV2(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1,max_length=200)
+
+def asset_view(asset):
+    return {"id":asset.id,"name":asset.name,"job_id":asset.job_id,
+            "created_at":asset.created_at,"manifest":json.loads(asset.manifest_json)}
+
+@router.post("/{dataset_id}/gir-v2/jobs/{job_id}/publish",status_code=201)
+async def publish_asset(project_id:str,dataset_id:str,job_id:str,body:PublishAssetV2,request:Request):
+    actor=await current_user(request)
+    if actor["role"]!="admin":
+        raise HTTPException(403,"Administrator required")
+    if not body.name.strip():
+        raise HTTPException(422,"Asset name required")
+    db=request.app.state.database
+    try:
+        async with db.transaction() as session:
+            await scoped_dataset(session,project_id,dataset_id)
+            result=await session.scalar(select(GovernanceResultV2).join(GovernanceJobV2,
+                GovernanceResultV2.job_id==GovernanceJobV2.id).where(GovernanceJobV2.id==job_id,
+                GovernanceJobV2.dataset_id==dataset_id,GovernanceJobV2.status=="validated"))
+            if result is None:
+                raise HTTPException(404,"Validated result required")
+            existing=await session.scalar(select(DataAssetV2).where(DataAssetV2.job_id==job_id))
+            if existing:
+                raise HTTPException(409,"Asset already registered")
+            report=json.loads(result.report_json)
+            artifact=report["publication"]["artifacts"]["processed"]
+            if artifact["rows"]!=report["quality"]["passed_rows"]:
+                raise HTTPException(409,"Result count mismatch")
+            try:
+                schema=await run_in_threadpool(asset_schema,request.app.state.settings.storage.artifacts_dir,artifact)
+            except (ValueError,OSError):
+                raise HTTPException(409,"Asset integrity check failed") from None
+            manifest={"project_id":project_id,"source_dataset_id":dataset_id,"version":1,
+                "rows":artifact["rows"],"sha256":artifact["sha256"],"schema":schema,
+                "output_hash":report["lineage"]["output_hash"],
+                "ontology_id":report["lineage"]["ontology_id"],
+                "ontology_version":report["lineage"]["ontology_version"],
+                "policy_version":report["lineage"]["policy_version"]}
+            asset=DataAssetV2(job_id=job_id,name=body.name.strip(),publisher_id=actor["id"],
+                manifest_json=json.dumps(manifest,ensure_ascii=False))
+            session.add(asset)
+            await session.flush()
+            return asset_view(asset)
+    except IntegrityError:
+        raise HTTPException(409,"Asset registration conflict") from None
+
+@router.get("/{dataset_id}/gir-v2/assets")
+async def list_assets(project_id:str,dataset_id:str,request:Request):
+    actor=await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        rows=await session.scalars(select(DataAssetV2).join(GovernanceJobV2,
+            DataAssetV2.job_id==GovernanceJobV2.id).where(GovernanceJobV2.dataset_id==dataset_id)
+            .order_by(DataAssetV2.created_at.desc(),DataAssetV2.id.desc()).limit(100))
+        return [asset_view(a) for a in rows]
