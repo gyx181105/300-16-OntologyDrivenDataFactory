@@ -1,5 +1,6 @@
 """生产观测指标；未审核和缺失遥测不作为正确或零成本。"""
 from math import ceil
+from collections import Counter
 from .metrics import ratio
 from .telemetry import aggregate
 
@@ -18,9 +19,26 @@ def summarize(total_fields, batches):
         sir=item["sir"]
         decision=sir["decision"]
         review=item.get("evaluation_review")
-        rows.append({"field_id":field_id,"batch_id":batch_id,"name":item["name"],
+        predicted=decision["concept_id"] if decision["status"]=="proposed" else None
+        candidates=sir["candidates"]
+        expected=review["concept_id"] if review is not None else None
+        reasons=[]
+        if review is not None and predicted!=expected:
+            reasons.append("false_mapping" if expected is None else "missed_mapping" if predicted is None else "wrong_concept")
+            if expected is not None:
+                candidate=next((c for c in candidates if c["concept_id"]==expected),None)
+                if candidate is None:
+                    reasons.append("expected_candidate_absent")
+                elif candidate["violations"]:
+                    reasons.append("expected_candidate_constraint")
+                else:
+                    reasons.append("expected_candidate_not_selected")
+        rows.append({"diagnostics":reasons,"decision_reason":decision["reason"],
+            "candidate_ids":[c["concept_id"] for c in candidates],
+            "algorithm_version":sir.get("algorithm_version"),
+            "field_id":field_id,"batch_id":batch_id,"name":item["name"],
             "semantic":sir["semantic_type"],"status":decision["status"],
-            "concept_id":decision["concept_id"],"review":review,
+            "concept_id":predicted,"review":review,
             "elapsed_seconds":item.get("elapsed_seconds"),
             "constraint_violations":sum(len(c["violations"]) for c in sir["candidates"]
                 if c["concept_id"]==decision["concept_id"])})
@@ -45,4 +63,5 @@ def summarize(total_fields, batches):
             if items and items[0].get("batch_telemetry") is not None],
         "latency_samples":len(times),"mean_seconds":sum(times)/len(times) if times else None,
         "p95_seconds":times[ceil(.95*len(times))-1] if times else None,
+        "diagnostic_counts":dict(Counter(reason for row in rows for reason in row["diagnostics"])),
         "fields":rows}
