@@ -177,3 +177,38 @@ async def list_feedback(project_id: str,dataset_id: str,request: Request):
         await scoped_dataset(session,project_id,dataset_id)
         rows = await session.scalars(select(MappingFeedback).where(MappingFeedback.project_id==project_id,MappingFeedback.dataset_id==dataset_id).order_by(MappingFeedback.created_at.desc(),MappingFeedback.id.desc()).limit(1000))
         return [Feedback.model_validate_json(row.payload) for row in rows]
+
+from odge.evolution.reviewed_memory import build_memory, normalize, training_labels
+from fastapi.responses import Response
+import json
+
+async def project_feedback(session, project_id):
+    rows = (await session.scalars(select(MappingFeedback).where(
+        MappingFeedback.project_id == project_id).limit(10001))).all()
+    if len(rows) > 10000:
+        raise HTTPException(422,"Feedback budget exceeded")
+    return [Feedback.model_validate_json(row.payload) for row in rows]
+
+@router.get("/{dataset_id}/mapping-memory")
+async def mapping_memory(project_id: str,dataset_id: str,request: Request):
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session,project_id,dataset_id)
+        snapshot = await project_ontology(request,await get_project(session,project_id))
+        records = await project_feedback(session,project_id)
+        memory = build_memory(records,project_id,snapshot)
+        result = await run_in_threadpool(align_snapshot,request.app.state.settings.storage.datasets_dir,dataset,snapshot)
+        return {f.field_id: memory[(normalize(f.physical_name),f.physical_type)]
+                for f in result["fields"] if (normalize(f.physical_name),f.physical_type) in memory}
+
+@router.get("/{dataset_id}/training-labels")
+async def export_training_labels(project_id: str,dataset_id: str,request: Request):
+    actor = await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        snapshot = await project_ontology(request,await get_project(session,project_id))
+        records = [r for r in await project_feedback(session,project_id)
+                   if r.table_id==dataset_id and r.ontology_id==snapshot.ontology_id and r.ontology_version==snapshot.version]
+        payload = "".join(json.dumps(row,ensure_ascii=False)+"\n" for row in training_labels(records))
+        return Response(payload,media_type="application/x-ndjson",headers={"Content-Disposition":"attachment; filename=training-labels.jsonl"})
