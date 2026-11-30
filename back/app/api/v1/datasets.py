@@ -558,6 +558,14 @@ async def cognitive_review(project_id:str,dataset_id:str,body:SirReviewRequest,r
         except ValueError:
             raise HTTPException(422,"Invalid SIR review") from None
         session.add(MappingFeedback(project_id=project_id,dataset_id=dataset_id,field_id=body.field_id,payload=feedback.model_dump_json()))
+        # 保存精确预测关联；不将其他批次的审核结果误归因于本次预测。
+        payload=json.loads(batch.payload)
+        for entry in payload:
+            if entry["sir"]["field_id"]==body.field_id:
+                entry["evaluation_review"]={"feedback_id":feedback.feedback_id,
+                    "concept_id":feedback.concept_id,"decision":feedback.decision,
+                    "reviewed_at":feedback.reviewed_at.isoformat()}
+        batch.payload=json.dumps(payload,ensure_ascii=False)
         return feedback
 
 
@@ -626,3 +634,20 @@ async def production_progress(project_id:str,dataset_id:str,request:Request):
         return {"total_fields":dataset.field_count,"reviewed":reviewed,"mapped":mapped,
             "next_offset":next_offset,"latest_job":{"id":latest.id,"status":latest.status} if latest else None,
             "asset_count":len(assets),"latest_job_registered":bool(latest and any(a.job_id==latest.id for a in assets))}
+
+
+@router.get("/{dataset_id}/algorithm-evaluation")
+async def algorithm_evaluation(project_id:str,dataset_id:str,request:Request):
+    """只读取生产预测与明确关联的审核，不触发任何模型调用。"""
+    actor=await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.session() as session:
+        dataset=await scoped_dataset(session,project_id,dataset_id)
+        snapshot=await project_ontology(request,await get_project(session,project_id))
+        batches=(await session.scalars(select(SirBatchV2).where(
+            SirBatchV2.project_id==project_id,SirBatchV2.dataset_id==dataset_id,
+            SirBatchV2.input_hash==dataset.content_hash,SirBatchV2.ontology_hash==ontology_digest(snapshot))
+            .order_by(SirBatchV2.created_at.desc(),SirBatchV2.id.desc()).limit(200))).all()
+        from odge.evaluation.production import summarize
+        return summarize(dataset.field_count,[(b.id,json.loads(b.payload)) for b in batches])
