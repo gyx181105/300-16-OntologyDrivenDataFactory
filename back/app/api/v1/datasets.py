@@ -237,3 +237,42 @@ async def evolution(project_id: str,dataset_id: str,request: Request):
         records = await project_feedback(session,project_id)
         return {"ontology_id":snapshot.ontology_id,"ontology_version":snapshot.version,
                 "proposals":propose_aliases(records,project_id,snapshot)}
+
+
+# GIR 2.0 预览：只使用数据库中已审核的映射，不接受客户端伪造审核记录。
+from odge.governance_ir.ontology_rules_v2 import PolicySnapshot
+from odge.governance_ir.rule_compiler_v2 import ReviewedBinding
+from odge.evolution.reviewed_memory import latest_reviews
+from odge.orchestrator.workflow_v2 import prepare_v2
+from app.services.dataset import load_snapshot
+
+@router.post("/{dataset_id}/gir-v2/preview")
+async def gir_v2_preview(project_id: str, dataset_id: str, body: PolicySnapshot, request: Request):
+    actor = await current_user(request)
+    if actor["role"] not in ("admin", "reviewer"):
+        raise HTTPException(403, "Reviewer required")
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        snapshot = await project_ontology(request, await get_project(session, project_id))
+        records = latest_reviews([r for r in await project_feedback(session, project_id)
+            if r.table_id == dataset.id and r.snapshot_id == dataset.id
+            and r.source_id == dataset.source_id and r.ontology_id == snapshot.ontology_id
+            and r.ontology_version == snapshot.version])
+        try:
+            table = await run_in_threadpool(load_snapshot, request.app.state.settings.storage.datasets_dir, dataset)
+            columns = {f"f{i}": name for i,name in enumerate(table.column_names)}
+            bindings = []
+            for r in records:
+                if r.concept_id is None:
+                    continue
+                if columns.get(r.field_id) != r.field_name:
+                    raise ValueError("Review field mismatch")
+                bindings.append(ReviewedBinding(project_id=project_id,snapshot_id=dataset.id,
+                    ontology_id=snapshot.ontology_id,ontology_version=snapshot.version,
+                    field_id=r.field_id,concept_id=r.concept_id,review_id=r.feedback_id))
+            prepared = await run_in_threadpool(prepare_v2,project_id=project_id,snapshot_id=dataset.id,
+                table=table,ontology=snapshot,policies=body,bindings=bindings,columns=columns)
+            return {"dag":prepared.dag,"execution_hash":prepared.execution_hash,
+                    "columns":dict(prepared.columns),"status":"review_required","execution_enabled":False}
+        except (ValueError,OSError):
+            raise HTTPException(422,"GIR V2 requires compatible policies and reviewed mappings") from None
