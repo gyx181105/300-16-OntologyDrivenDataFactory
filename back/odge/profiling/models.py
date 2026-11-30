@@ -12,6 +12,11 @@ class FieldStatistics(BaseModel):
     min_length: int | None = None
     max_length: int | None = None
     numeric_mean: float | None = None
+    mean_length: float | None = Field(default=None, ge=0)
+    fixed_length: bool | None = None
+    integer_shape_ratio: float | None = Field(default=None, ge=0, le=1)
+    decimal_shape_ratio: float | None = Field(default=None, ge=0, le=1)
+    valid_temporal_ratio: float | None = Field(default=None, ge=0, le=1)
 
 class FieldProfile(BaseModel):
     ordinal: int = Field(ge=0)
