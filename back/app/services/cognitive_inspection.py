@@ -83,12 +83,13 @@ def inspect_cognitive(root,dataset,snapshot,project_id,records,offset,limit):
             engine=CognitiveEngine(pipeline)
             fields=[]
             for f in selected:
+                field_started=time.perf_counter()
                 recognized=classifier.recognize(f,context=context.get(f.ordinal))
                 field=FieldDocument(field_id=f"f{f.ordinal}",name=f.name,
                     physical_type=f.inferred_type,initial_semantic=recognized.kind)
                 result=engine.inspect(scope=scope,snapshot=snapshot,snapshot_id=dataset.id,
                     field=field,reviewed_records=records,reasoning_enabled=reasoning,profile_evidence=profile_support(snapshot,f,recognized,context.get(f.ordinal,{})))
-                fields.append({"name":f.name,"sir":result})
+                fields.append({"name":f.name,"sir":result,"elapsed_seconds":time.perf_counter()-field_started})
             return {"fields":fields,"offset":offset,"total":len(profile.fields),
                 "reasoning_enabled":reasoning,"mode":"local_only","elapsed_seconds":time.perf_counter()-started,
                 "index_reused":index_hit,"runtime_reused":reused,"usage":gateway.usage_report()}
