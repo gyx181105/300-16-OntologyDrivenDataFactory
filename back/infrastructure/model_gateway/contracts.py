@@ -30,6 +30,8 @@ class ModelProvider(StrEnum):
     DEEPSEEK = "deepseek"
     VLLM = "vllm"
     MLX = "mlx"
+    OLLAMA = "ollama"
+    OPENAI = "openai"
     SILICONFLOW = "siliconflow"
     DASHSCOPE = "dashscope"
     TRANSFORMERS = "transformers"

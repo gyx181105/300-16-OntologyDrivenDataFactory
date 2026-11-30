@@ -41,6 +41,8 @@ import { ProfilingPage } from "@/features/profiling/ProfilingPage"
 import { DashboardPage } from "@/features/dashboard/DashboardPage"
 import { ProjectsPage } from "@/features/projects/ProjectsPage"
 import { DatasetsPage } from "@/features/datasets/DatasetsPage"
+import { SettingsPage } from "@/features/settings/SettingsPage"
+import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
 
     // ==================================================
     // Route Types
@@ -338,7 +340,17 @@ import { DatasetsPage } from "@/features/datasets/DatasetsPage"
         description: "管理系统配置、模型服务及 KEE 接入",
         group: "system",
         icon: Settings,
-        status: "partial",
+        status: "available",
+      },
+      {
+        id: "settings-models",
+        path: "/settings/models",
+        title: "模型设置",
+        titleEn: "Model Settings",
+        description: "选择模型 Provider 并配置 API Key",
+        group: "system",
+        icon: BrainCircuit,
+        status: "available",
       },
     ]
     
@@ -456,14 +468,14 @@ import { DatasetsPage } from "@/features/datasets/DatasetsPage"
           return {
             id: route.id,
             index: true,
-            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : <RoutePlaceholder route={route} />,
+            element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
           }
         }
     
         return {
           id: route.id,
           path: route.path.slice(1),
-          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : <RoutePlaceholder route={route} />,
+          element: route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
         }
       }
     )

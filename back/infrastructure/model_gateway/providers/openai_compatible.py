@@ -1,10 +1,9 @@
 """
 ODGE 2.0 通用结构化语言模型适配器。
 
-支持：
-- DashScope Qwen
-- DeepSeek
-- SiliconFlow Chat Completion
+支持 OpenAI 兼容 Chat Completions：
+OpenAI / Ollama / vLLM / llama.cpp /
+DeepSeek / DashScope / SiliconFlow 等。
 
 统一使用 JSON 结构化输出。
 

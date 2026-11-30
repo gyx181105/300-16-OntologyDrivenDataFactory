@@ -1,10 +1,8 @@
 """
 ODGE 2.0 远程 Embedding 模型适配器。
 
-当前支持 SiliconFlow BGE-M3。
-
-返回标准 EmbeddingResult，
-与原有本地 BGE-M3 Provider 保持兼容。
+支持 OpenAI 兼容 /embeddings：
+openai / siliconflow / vllm / llama_cpp 等。
 
 远程 API 当前按 Dense Embedding 使用，
 不伪造 Sparse Vector。
@@ -27,6 +25,28 @@ from ..contracts import (
 
 from .api_client import ModelAPIClient
 
+SUPPORTED_EMBEDDING_PROVIDERS = frozenset(
+    {
+        "openai",
+        "siliconflow",
+        "vllm",
+        "llama_cpp",
+        "ollama",
+        "dashscope",
+        "deepseek",
+    }
+)
+
+PROVIDER_ENUM = {
+    "openai": ModelProvider.OPENAI,
+    "siliconflow": ModelProvider.SILICONFLOW,
+    "vllm": ModelProvider.VLLM,
+    "llama_cpp": ModelProvider.LLAMA_CPP,
+    "ollama": ModelProvider.OLLAMA,
+    "dashscope": ModelProvider.DASHSCOPE,
+    "deepseek": ModelProvider.DEEPSEEK,
+}
+
 
 class EmbeddingAPIProvider:
 
@@ -36,7 +56,7 @@ class EmbeddingAPIProvider:
         client: ModelAPIClient,
     ):
 
-        if config.provider != "siliconflow":
+        if config.provider not in SUPPORTED_EMBEDDING_PROVIDERS:
             raise ValueError(
                 "Unsupported embedding provider"
             )
@@ -56,7 +76,7 @@ class EmbeddingAPIProvider:
                 f"{config.model}"
             ),
             model_name=config.model,
-            provider=ModelProvider.SILICONFLOW,
+            provider=PROVIDER_ENUM[config.provider],
             task=ModelTask.EMBEDDING,
             precision=ModelPrecision.UNKNOWN,
         )

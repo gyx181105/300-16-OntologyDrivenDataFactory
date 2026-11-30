@@ -25,6 +25,7 @@ from .configuration import (
     ModelsConfig,
     load_models_config,
 )
+from .endpoints import is_local_runtime
 
 from .contracts import (
     EmbeddingResult,
@@ -42,6 +43,14 @@ from .providers.embedding_api import (
 
 from .providers.reranker_api import (
     RerankerAPIProvider,
+)
+
+from .providers.bge import BGEM3Provider
+
+from .providers.reranker import BGERerankerProvider
+
+from .providers.ollama_embedding import (
+    OllamaEmbeddingProvider,
 )
 
 from .providers.openai_compatible import (
@@ -140,10 +149,14 @@ class ModelGateway:
     def _get_client(
         self,
         config: ModelConfig,
+        *,
+        slot: str,
     ) -> ModelAPIClient:
 
         key = (
+            slot,
             config.provider,
+            config.base_url,
             config.api_key_env,
             config.timeout_seconds,
         )
@@ -152,7 +165,8 @@ class ModelGateway:
 
             self._clients[key] = ModelAPIClient(
                 provider=config.provider,
-                api_key=config.get_api_key(),
+                api_key=config.get_api_key(slot=slot),
+                base_url=config.base_url,
                 timeout=config.timeout_seconds,
             )
 
@@ -174,6 +188,67 @@ class ModelGateway:
         self._cache.put(key, result.model_dump(mode="json") if schema else result)
         return result
 
+    def _resolve_runtime(
+        self,
+        config: ModelConfig,
+    ) -> str:
+        """返回 local / ollama / openai_compat / remote。"""
+
+        self._ensure_open()
+
+        if config.provider == "local":
+            if not self.config.local_inference.enabled:
+                raise PermissionError(
+                    "Local inference is disabled"
+                )
+            return "local"
+
+        if config.provider == "ollama":
+            return "ollama"
+
+        if is_local_runtime(config.provider):
+            # vllm / llama_cpp：本机 OpenAI 兼容，无需云 API 授权。
+            return "openai_compat"
+
+        self._authorize_external()
+        return "remote"
+
+    def _cached_local(
+        self,
+        task: str,
+        config: ModelConfig,
+        payload,
+        call,
+        schema=None,
+    ):
+        if self._cache is None:
+            return call()
+        key = self._cache.key(
+            self._cache_scope,
+            config.model_dump(mode="json"),
+            f"v2:{task}",
+            payload,
+        )
+        value = self._cache.get(key)
+        if value is not None:
+            self.cache_hits += 1
+            return (
+                schema.model_validate(value)
+                if schema is not None
+                else value
+            )
+        self.cache_misses += 1
+        result = call()
+        self._cache.put(
+            key,
+            (
+                result.model_dump(mode="json")
+                if schema is not None
+                else result
+            ),
+        )
+        return result
+
     def embed(
         self,
         documents: list[str],
@@ -181,21 +256,48 @@ class ModelGateway:
 
         with self._lock:
 
-            self._authorize_external()
+            config = self.config.embedding
+            mode = self._resolve_runtime(config)
 
             if self._embedding is None:
 
-                config = self.config.embedding
-
-                self._embedding = (
-                    EmbeddingAPIProvider(
-                        config,
-                        self._get_client(config),
+                if mode == "ollama":
+                    self._embedding = (
+                        OllamaEmbeddingProvider(config)
                     )
+                elif mode == "local":
+                    self._embedding = BGEM3Provider(
+                        model_name=config.model,
+                        batch_size=config.batch_size,
+                    )
+                else:
+                    self._embedding = (
+                        EmbeddingAPIProvider(
+                            config,
+                            self._get_client(
+                                config, slot="embedding"
+                            ),
+                        )
+                    )
+
+            call = lambda: self._embedding.encode(documents)
+
+            if mode in {"local", "ollama", "openai_compat"}:
+                return self._cached_local(
+                    "embedding",
+                    config,
+                    documents,
+                    call,
+                    EmbeddingResult,
                 )
 
-            return self._cached("embedding", self.config.embedding, documents,
-                lambda: self._embedding.encode(documents), EmbeddingResult)
+            return self._cached(
+                "embedding",
+                config,
+                documents,
+                call,
+                EmbeddingResult,
+            )
 
     def rerank(
         self,
@@ -207,22 +309,55 @@ class ModelGateway:
 
         with self._lock:
 
-            self._authorize_external()
+            config = self.config.reranker
+            mode = self._resolve_runtime(config)
 
             if self._reranker is None:
 
-                config = self.config.reranker
-
-                self._reranker = (
-                    RerankerAPIProvider(
-                        config,
-                        self._get_client(config),
+                if mode == "local":
+                    self._reranker = BGERerankerProvider(
+                        model_name=config.model,
+                        batch_size=min(config.batch_size, 8),
                     )
+                elif mode == "ollama":
+                    raise ValueError(
+                        "Ollama does not support rerank"
+                    )
+                else:
+                    self._reranker = (
+                        RerankerAPIProvider(
+                            config,
+                            self._get_client(
+                                config, slot="reranker"
+                            ),
+                        )
+                    )
+
+            call = lambda: self._reranker.rerank(
+                query, candidates, top_k=top_k
+            )
+            payload = [
+                query,
+                [x.model_dump(mode="json") for x in candidates],
+                top_k,
+            ]
+
+            if mode == "local":
+                return self._cached_local(
+                    "rerank",
+                    config,
+                    payload,
+                    call,
+                    RerankResult,
                 )
 
-            return self._cached("rerank", self.config.reranker,
-                [query, [x.model_dump(mode="json") for x in candidates], top_k],
-                lambda: self._reranker.rerank(query, candidates, top_k=top_k), RerankResult)
+            return self._cached(
+                "rerank",
+                config,
+                payload,
+                call,
+                RerankResult,
+            )
 
     def reason_semantic(
         self,
@@ -232,21 +367,35 @@ class ModelGateway:
 
         with self._lock:
 
-            self._authorize_external()
+            config = self.config.semantic_llm
+            mode = self._resolve_runtime(config)
 
             if self._semantic_llm is None:
-
-                config = self.config.semantic_llm
 
                 self._semantic_llm = (
                     OpenAICompatibleProvider(
                         config,
-                        self._get_client(config),
+                        self._get_client(
+                            config, slot="semantic_llm"
+                        ),
                     )
                 )
 
-            return self._cached("semantic", self.config.semantic_llm, [system_prompt, payload],
-                lambda: self._semantic_llm.complete_json(system_prompt, payload))
+            call = lambda: self._semantic_llm.complete_json(
+                system_prompt, payload
+            )
+            body = [system_prompt, payload]
+            if mode in {"ollama", "openai_compat"}:
+                return self._cached_local(
+                    "semantic",
+                    config,
+                    body,
+                    call,
+                    None,
+                )
+            return self._cached(
+                "semantic", config, body, call
+            )
 
     def reason_expert(
         self,
@@ -256,21 +405,35 @@ class ModelGateway:
 
         with self._lock:
 
-            self._authorize_external()
+            config = self.config.expert_llm
+            mode = self._resolve_runtime(config)
 
             if self._expert_llm is None:
-
-                config = self.config.expert_llm
 
                 self._expert_llm = (
                     OpenAICompatibleProvider(
                         config,
-                        self._get_client(config),
+                        self._get_client(
+                            config, slot="expert_llm"
+                        ),
                     )
                 )
 
-            return self._cached("expert", self.config.expert_llm, [system_prompt, payload],
-                lambda: self._expert_llm.complete_json(system_prompt, payload))
+            call = lambda: self._expert_llm.complete_json(
+                system_prompt, payload
+            )
+            body = [system_prompt, payload]
+            if mode in {"ollama", "openai_compat"}:
+                return self._cached_local(
+                    "expert",
+                    config,
+                    body,
+                    call,
+                    None,
+                )
+            return self._cached(
+                "expert", config, body, call
+            )
 
     def usage_report(self) -> list[dict]:
 
@@ -278,7 +441,8 @@ class ModelGateway:
 
             return [
                 {
-                    "provider": key[0],
+                    "slot": key[0],
+                    "provider": key[1],
                     **client.usage_report(),
                 }
                 for key, client
@@ -296,6 +460,12 @@ class ModelGateway:
                 client.close()
 
             self._clients.clear()
+
+            embedding = self._embedding
+            if embedding is not None and hasattr(
+                embedding, "close"
+            ):
+                embedding.close()
 
             self._embedding = None
 

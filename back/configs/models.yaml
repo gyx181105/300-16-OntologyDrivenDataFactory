@@ -1,26 +1,25 @@
+# 默认模型配置。UI「模型设置」会覆盖并持久化到
+# data/secrets/model_runtime.json（含密钥，不依赖 .env）。
 embedding:
-  provider: siliconflow
-  model: BAAI/bge-m3
+  provider: ollama
+  model: bge-m3
   dimension: 1024
-  api_key_env: SILICONFLOW_API_KEY
+  base_url: http://127.0.0.1:11434
 
 reranker:
-  provider: siliconflow
+  provider: local
   model: BAAI/bge-reranker-v2-m3
-  api_key_env: SILICONFLOW_API_KEY
 
 semantic_llm:
-  provider: dashscope
-  model: qwen-plus
-  api_key_env: DASHSCOPE_API_KEY
+  provider: deepseek
+  model: deepseek-chat
 
 expert_llm:
   provider: deepseek
   model: deepseek-chat
-  api_key_env: DEEPSEEK_API_KEY
 
 local_inference:
-  enabled: false
+  enabled: true
 
 security:
   external_api_enabled: false

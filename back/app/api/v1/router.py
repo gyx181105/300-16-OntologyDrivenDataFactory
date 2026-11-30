@@ -174,6 +174,104 @@ async def api_version(
 
 
 # ============================================================
+# 05b. 模型配置（脱敏）
+# ============================================================
+
+@system_router.get(
+    "/models",
+    summary="Model gateway configuration",
+)
+async def system_models(
+    request: Request,
+) -> dict[str, Any]:
+    """返回当前模型网关配置，不含 API Key 内容。"""
+
+    from infrastructure.model_gateway.configuration import (
+        load_models_config,
+    )
+
+    config = load_models_config()
+    return success_response(
+        request,
+        config.public_dict(),
+    )
+
+
+@system_router.put(
+    "/models",
+    summary="Update model gateway settings",
+)
+async def update_system_models(
+    request: Request,
+) -> dict[str, Any]:
+    """保存模型设置与密钥（写入 runtime store，不写 .env）。"""
+
+    from fastapi import HTTPException
+    from fastapi.concurrency import run_in_threadpool
+
+    from app.api.v1.auth import current_user
+    from infrastructure.model_gateway.configuration import (
+        update_models_settings,
+    )
+
+    user = await current_user(request)
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin required")
+
+    try:
+        payload = await request.json()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=400, detail="Invalid JSON body"
+        ) from exc
+
+    if not isinstance(payload, dict):
+        raise HTTPException(
+            status_code=400, detail="Expected JSON object"
+        )
+
+    try:
+        config = await run_in_threadpool(
+            update_models_settings,
+            payload,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422, detail=str(exc)
+        ) from exc
+
+    return success_response(request, config.public_dict())
+
+
+@system_router.post(
+    "/models/{slot}/probe",
+    summary="Probe model connectivity",
+)
+async def probe_system_model(
+    request: Request,
+    slot: str,
+) -> dict[str, Any]:
+    """探测指定模型槽位是否可连通。"""
+
+    from fastapi import HTTPException
+    from fastapi.concurrency import run_in_threadpool
+
+    from infrastructure.model_gateway.probe import (
+        probe_model_slot,
+    )
+
+    try:
+        result = await run_in_threadpool(
+            probe_model_slot,
+            slot,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return success_response(request, result)
+
+
+# ============================================================
 # 06. 公开 API 接口发现
 # ============================================================
 

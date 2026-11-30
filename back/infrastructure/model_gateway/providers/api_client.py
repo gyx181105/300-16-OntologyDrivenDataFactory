@@ -28,22 +28,28 @@ import httpx
 
 from pydantic import SecretStr
 
+from ..endpoints import (
+    OPENAI_COMPAT_PROVIDERS,
+    normalize_openai_base_url,
+)
+
 
 class ModelAPIError(RuntimeError):
     """统一模型 API 异常。"""
 
 
+# 兼容旧引用；权威定义见 endpoints.py
 PROVIDER_ENDPOINTS = {
-    "siliconflow": (
-        "https://api.siliconflow.cn/v1"
-    ),
+    "openai": "https://api.openai.com/v1",
+    "siliconflow": "https://api.siliconflow.cn/v1",
     "dashscope": (
         "https://dashscope.aliyuncs.com"
         "/compatible-mode/v1"
     ),
-    "deepseek": (
-        "https://api.deepseek.com/v1"
-    ),
+    "deepseek": "https://api.deepseek.com/v1",
+    "ollama": "http://127.0.0.1:11434/v1",
+    "vllm": "http://127.0.0.1:8000/v1",
+    "llama_cpp": "http://127.0.0.1:8080/v1",
 }
 
 
@@ -79,12 +85,13 @@ class ModelAPIClient:
         *,
         provider: str,
         api_key: SecretStr,
+        base_url: str | None = None,
         timeout: float = 120,
         max_retries: int = 2,
         max_requests: int = 10000,
     ):
 
-        if provider not in PROVIDER_ENDPOINTS:
+        if provider not in OPENAI_COMPAT_PROVIDERS:
             raise ValueError(
                 "Unsupported API provider"
             )
@@ -101,9 +108,10 @@ class ModelAPIClient:
 
         self.provider = provider
 
-        self.base_url = PROVIDER_ENDPOINTS[
-            provider
-        ]
+        self.base_url = normalize_openai_base_url(
+            provider,
+            base_url,
+        )
 
         self.max_retries = max_retries
 
