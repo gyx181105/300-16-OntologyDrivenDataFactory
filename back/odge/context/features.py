@@ -15,6 +15,13 @@ def context_features(graph: FieldContextGraph, results: Mapping[int, SemanticRes
             result = results.get(neighbor)
             if result is None or result.kind == SemanticType.UNKNOWN or not result.candidates:
                 continue
-            score = edge.weight * result.candidates[0].score
+            if result.uncertainty is not None and result.uncertainty.status != "resolved":
+                continue
+            candidate=next((c for c in result.candidates if c.kind==result.kind
+                and not c.evidence.get("physical_conflict",0)
+                and not c.evidence.get("temporal_conflict",0)),None)
+            if candidate is None:
+                continue
+            score = edge.weight * candidate.score
             output[target][result.kind] = max(output[target].get(result.kind, 0.0), score)
     return dict(output)
