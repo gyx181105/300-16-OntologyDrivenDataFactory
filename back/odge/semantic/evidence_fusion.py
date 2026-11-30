@@ -18,7 +18,8 @@ def fuse(field: FieldProfile, kind: T, *, lexical: float, pattern: float,
     # 无名称支持时，至少三个非空样本才允许强模式独立触发候选。
     if not lexical and effective>=.95 and physical:
         score=max(score,.65)
-    if not physical and field.inferred_type!="unknown":
+    physical_conflict=float(not physical and field.inferred_type!="unknown")
+    if physical_conflict:
         score=min(score,.49)
     # 明确时间名称也不能覆盖已观测的完全无效日期数据。
     conflict=float(kind in {T.DATE,T.BIRTH_DATE,T.ADMISSION_TIME}
@@ -26,4 +27,4 @@ def fuse(field: FieldProfile, kind: T, *, lexical: float, pattern: float,
     if conflict:
         score=min(score,.49)
     return score,{"effective_pattern":effective,"sample_reliability":reliability,
-                  "temporal_conflict":conflict}
+                  "temporal_conflict":conflict,"physical_conflict":physical_conflict}
