@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from odge.profiling.models import FieldProfile
 from .encoder import normalize
 from .dimensions import describe
+from .evidence_fusion import fuse
 from .name_parser import composed_type
 from .models import SemanticCandidate, SemanticResult
 from .type_system import DEFAULT_TYPES, SemanticType, TypeDefinition
@@ -36,14 +37,11 @@ class SemanticClassifier:
                 continue
             if not lexical and not pattern:
                 continue
-            score = .65*lexical + .20*physical + .10*pattern + .05*contextual
-            if not lexical and pattern >= .95 and physical:
-                score = max(score, .65)
-            if not physical and field.inferred_type != "unknown":
-                score = min(score, .49)
+            score, fusion = fuse(field, d.kind, lexical=lexical, pattern=pattern,
+                                 physical=physical, contextual=contextual)
             candidates.append(SemanticCandidate(kind=d.kind, score=score,
                 evidence={"lexical": lexical, "pattern": pattern, "physical": physical,
-                          "context": contextual, "composition": composition}))
+                          "context": contextual, "composition": composition, **fusion}))
         candidates.sort(key=lambda c: (-c.score, c.kind.value))
         kind, reason = decide(candidates, threshold=self.threshold, margin=self.margin)
         return SemanticResult(ordinal=field.ordinal, name=field.name, kind=kind,
