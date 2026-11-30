@@ -8,6 +8,7 @@ class GovernanceNode(BaseModel):
     node_id: str = Field(min_length=1)
     concept_id: str = Field(min_length=1)
     depends_on: tuple[str, ...] = ()
+    review_id: str | None = Field(default=None, min_length=1)
     operator: OperatorV2
 
 class GovernanceDAG(BaseModel):
@@ -18,4 +19,5 @@ class GovernanceDAG(BaseModel):
     input_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
     ontology_id: str = Field(min_length=1)
     ontology_version: str = Field(min_length=1)
+    policy_version: str | None = Field(default=None, min_length=1)
     nodes: tuple[GovernanceNode, ...] = Field(min_length=1, max_length=100000)
