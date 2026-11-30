@@ -276,3 +276,76 @@ async def gir_v2_preview(project_id: str, dataset_id: str, body: PolicySnapshot,
                     "columns":dict(prepared.columns),"status":"review_required","execution_enabled":False}
         except (ValueError,OSError):
             raise HTTPException(422,"GIR V2 requires compatible policies and reviewed mappings") from None
+
+
+from app.models.job_v2 import GovernanceJobV2
+from sqlalchemy import update
+from odge.orchestrator.review_gate_v2 import ApprovalV2
+from datetime import datetime, timezone
+from fastapi.encoders import jsonable_encoder
+
+class SaveGirV2(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    policy: PolicySnapshot
+    execution_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+class ApproveGirV2(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    execution_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+def gir_job_view(job):
+    return {"id":job.id,"status":job.status,"creator_id":job.creator_id,
+            "execution_hash":job.execution_hash,"preview":json.loads(job.preview_json),
+            "approval":json.loads(job.approval_json) if job.approval_json else None}
+
+@router.post("/{dataset_id}/gir-v2/jobs",status_code=201)
+async def save_gir_job(project_id:str,dataset_id:str,body:SaveGirV2,request:Request):
+    actor=await current_user(request)
+    preview=await gir_v2_preview(project_id,dataset_id,body.policy,request)
+    if preview["execution_hash"]!=body.execution_hash:
+        raise HTTPException(409,"Preview changed; compile again")
+    async with request.app.state.database.transaction() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        job=GovernanceJobV2(dataset_id=dataset_id,creator_id=actor["id"],status="review_required",
+            policy_json=body.policy.model_dump_json(),execution_hash=body.execution_hash,
+            preview_json=json.dumps(jsonable_encoder(preview),ensure_ascii=False))
+        session.add(job)
+        await session.flush()
+        return gir_job_view(job)
+
+@router.get("/{dataset_id}/gir-v2/jobs")
+async def list_gir_jobs(project_id:str,dataset_id:str,request:Request):
+    actor=await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        rows=await session.scalars(select(GovernanceJobV2).where(GovernanceJobV2.dataset_id==dataset_id)
+            .order_by(GovernanceJobV2.created_at.desc(),GovernanceJobV2.id.desc()).limit(30))
+        return [gir_job_view(j) for j in rows]
+
+@router.post("/{dataset_id}/gir-v2/jobs/{job_id}/approve")
+async def approve_gir_job(project_id:str,dataset_id:str,job_id:str,body:ApproveGirV2,request:Request):
+    actor=await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        job=await session.scalar(select(GovernanceJobV2).where(GovernanceJobV2.id==job_id,GovernanceJobV2.dataset_id==dataset_id))
+        if job is None:
+            raise HTTPException(404,"Job not found")
+        if job.status!="review_required" or job.execution_hash!=body.execution_hash:
+            raise HTTPException(409,"Job or digest changed")
+        policy=PolicySnapshot.model_validate_json(job.policy_json)
+    preview=await gir_v2_preview(project_id,dataset_id,policy,request)
+    if preview["execution_hash"]!=body.execution_hash:
+        raise HTTPException(409,"Reviewed mappings changed; compile again")
+    approval=ApprovalV2(execution_hash=body.execution_hash,reviewer_id=actor["id"],approved_at=datetime.now(timezone.utc))
+    async with request.app.state.database.transaction() as session:
+        await scoped_dataset(session,project_id,dataset_id)
+        changed=await session.execute(update(GovernanceJobV2).where(GovernanceJobV2.id==job_id,
+            GovernanceJobV2.dataset_id==dataset_id,GovernanceJobV2.status=="review_required",
+            GovernanceJobV2.execution_hash==body.execution_hash).values(status="approved",approval_json=approval.model_dump_json()))
+        if changed.rowcount!=1:
+            raise HTTPException(409,"Job already changed")
+        return {"id":job_id,"status":"approved","approval":approval}
