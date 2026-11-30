@@ -1,6 +1,6 @@
 """Additive local development bootstrap; not a production migration."""
 from infrastructure.database.base import Base
-from app.models import project, source, dataset, metadata, job, review, auth
+from app.models import project, source, dataset, metadata, job, review, auth, feedback
 
 async def bootstrap(manager):
     async with manager.engine.begin() as conn:
