@@ -5,6 +5,7 @@ import { DatasetSelector } from "@/features/metadata/DatasetSelector"
 import { apiClient } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/common/ErrorState"
+import { GirV2Dag } from "./GirV2Dag"
 import { GitBranch, ShieldCheck } from "lucide-react"
 
 type Ontology = { ontology_id:string; version:string; concepts:{concept_id:string;label:string}[] }
@@ -21,6 +22,14 @@ function Planner({projectId,datasetId}:{projectId:string;datasetId:string}) {
     if(!ontology.data) throw new Error("本体尚未加载")
     return (await apiClient.post<Preview>(base+"/gir-v2/preview",{ontology_id:ontology.data.ontology_id,ontology_version:ontology.data.version,policy_version:version,policies})).data
   }})
+  const jobs=useQuery({queryKey:["gir-v2-jobs",projectId,datasetId],queryFn:async()=> (await apiClient.get<{id:string;status:string;execution_hash:string;preview:Preview}[]>(base+"/gir-v2/jobs")).data})
+  const [selectedJob,setSelectedJob]=useState("")
+  const selected=jobs.data?.find(j=>j.id===selectedJob)
+  const save=useMutation({mutationFn:async()=>{
+    if(!ontology.data||!preview.data) throw new Error("请先编译")
+    return (await apiClient.post<{id:string}>(base+"/gir-v2/jobs",{policy:{ontology_id:ontology.data.ontology_id,ontology_version:ontology.data.version,policy_version:version,policies},execution_hash:preview.data.execution_hash})).data
+  },onSuccess:job=>{setSelectedJob(job.id);void jobs.refetch()}})
+  const approve=useMutation({mutationFn:async(job:{id:string;execution_hash:string})=>apiClient.post(base+"/gir-v2/jobs/"+encodeURIComponent(job.id)+"/approve",{execution_hash:job.execution_hash}),onSuccess:()=>void jobs.refetch()})
   const change=(id:string,patch:Partial<Policy>)=>{setPolicies(old=>old.map(p=>p.concept_id===id?{...p,...patch}:p));preview.reset()}
   return <div className="space-y-5">
     <div className="flex items-center gap-2 border-b pb-3 text-sm"><GitBranch size={16}/><span>GIR 2.0</span><span className="text-muted-foreground">/ 本体策略编译</span></div>
@@ -28,7 +37,7 @@ function Planner({projectId,datasetId}:{projectId:string;datasetId:string}) {
     <section className="rounded-md border p-4 space-y-4">
       <h2 className="font-medium">概念治理策略</h2>
       <p className="text-xs text-muted-foreground">仅使用已保存的人工映射审核记录。当前仅生成待审批计划，不执行数据修改。</p>
-      <fieldset disabled={preview.isPending} className="space-y-3">
+      <fieldset disabled={preview.isPending||save.isPending} className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="本体概念" className="border rounded bg-background p-2 text-sm" value={concept} onChange={e=>setConcept(e.target.value)}><option value="">选择本体概念</option>{ontology.data?.concepts.map(c=><option key={c.concept_id} value={c.concept_id}>{c.label} · {c.concept_id}</option>)}</select>
           <Button disabled={!concept||policies.some(p=>p.concept_id===concept)} onClick={()=>{setPolicies(p=>[...p,{concept_id:concept,normalize:"trim",cast:null,required:true,redact:false}]);preview.reset()}}>添加策略</Button>
@@ -48,9 +57,19 @@ function Planner({projectId,datasetId}:{projectId:string;datasetId:string}) {
     {preview.isError&&<ErrorState error={preview.error} onRetry={()=>preview.mutate()}/>}
     {preview.data&&<section className="rounded-md border p-4 space-y-4">
       <div className="flex items-center justify-between"><h2 className="font-medium">治理 DAG / {preview.data.dag.nodes.length} 个算子</h2><span className="flex gap-1 items-center text-xs text-muted-foreground"><ShieldCheck size={14}/> 待审批 · 禁止执行</span></div>
+      <GirV2Dag steps={preview.data.dag.nodes} columns={preview.data.columns}/>
+      <Button disabled={save.isPending} onClick={()=>save.mutate()}>保存待审批任务</Button>
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-muted-foreground text-xs border-b"><tr>{["节点","字段","算子","依赖","审核来源"].map(t=><th key={t} className="p-2 font-medium">{t}</th>)}</tr></thead><tbody>{preview.data.dag.nodes.map(n=><tr key={n.node_id} className="border-b"><td className="p-2">{n.node_id}</td><td className="p-2">{preview.data?.columns[n.operator.field_id]}</td><td className="p-2 font-mono text-xs">{n.operator.kind}</td><td className="p-2">{n.depends_on.join(", ")||"—"}</td><td className="p-2 font-mono text-xs break-all">{n.review_id}</td></tr>)}</tbody></table></div>
       <p className="text-xs text-muted-foreground break-all">执行摘要：{preview.data.execution_hash}</p>
     </section>}
+    {save.isError&&<ErrorState error={save.error} onRetry={()=>save.mutate()}/>}
+    <section className="rounded-md border p-4 space-y-3">
+      <h2 className="font-medium">治理任务与审批</h2>
+      {jobs.isError&&<ErrorState error={jobs.error} onRetry={()=>void jobs.refetch()}/>}
+      <select aria-label="治理任务" className="w-full border rounded bg-background p-2 text-sm" value={selectedJob} onChange={e=>{setSelectedJob(e.target.value);approve.reset()}}><option value="">选择已保存任务</option>{jobs.data?.map(j=><option key={j.id} value={j.id}>{j.status==="approved"?"已审批":"待审批"} · {j.id}</option>)}</select>
+      {selected&&<><GirV2Dag steps={selected.preview.dag.nodes} columns={selected.preview.columns}/><p className="text-xs break-all">执行摘要：{selected.execution_hash}</p><Button disabled={selected.status!=="review_required"||approve.isPending} onClick={()=>{if(window.confirm("确认审批当前保存的治理计划？"))approve.mutate(selected)}}>确认审批</Button><p className="text-xs text-muted-foreground">{selected.status==="approved"?"已审批，执行接口尚未开放":"待审批，执行接口尚未开放"}</p></>}
+      {approve.isError&&<p role="alert" className="text-sm text-destructive">{approve.error.message}</p>}
+    </section>
   </div>
 }
 export function GirV2Page(){return <WorkspaceLayout title="智能治理编译器" description="GIR 2.0 · 本体策略与审核映射驱动的治理计划"><DatasetSelector>{(projectId,datasetId)=><Planner key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}
