@@ -21,3 +21,34 @@ def resolve_field(*, snapshot: OntologySnapshot, project_id: str, snapshot_id: s
         physical_type=physical_type, semantic_type=semantic_type,
         candidates=candidates, decision=arbitrate(list(candidates)),
     )
+
+
+class CognitiveEngine:
+    """统一认知入口；所有输出仍需人工审核。"""
+
+    def __init__(self, pipeline):
+        self.pipeline = pipeline
+
+    def inspect(self, *, scope, snapshot, snapshot_id: str, field):
+        from odge.evidence.collector import collect_retrieval
+        from infrastructure.model_gateway.router import route_reasoning
+        if (scope.ontology_id, scope.ontology_version) != (snapshot.ontology_id, snapshot.version):
+            raise ValueError("Ontology scope mismatch")
+        hits = self.pipeline.retrieve(scope, field.render())
+        ids = {hit.concept_id for hit in hits}
+        concepts = [c for c in snapshot.concepts if c.concept_id in ids]
+        if ids != {c.concept_id for c in concepts}:
+            raise ValueError("Unknown retrieved concept")
+        evidence = collect_retrieval(hits)
+        semantic = field.initial_semantic
+        if concepts:
+            prediction, channel = route_reasoning(self.pipeline.gateway, field, concepts)
+            if prediction.uncertainty == "low":
+                semantic = prediction.semantic_type
+                if prediction.concept_id is not None:
+                    evidence.append(Evidence(concept_id=prediction.concept_id,
+                        channel=channel, support=1.0, source="structured_reasoning"))
+        return resolve_field(snapshot=snapshot, project_id=scope.project_id,
+            snapshot_id=snapshot_id, field_id=field.field_id,
+            physical_type=str(field.physical_type), semantic_type=str(semantic),
+            evidence=evidence)
