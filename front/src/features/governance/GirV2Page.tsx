@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom"
 import { useState } from "react"
 import { useQuery, useMutation } from "@tanstack/react-query"
 import { WorkspaceLayout } from "@/layouts/WorkspaceLayout"
@@ -37,7 +38,7 @@ function Planner({projectId,datasetId}:{projectId:string;datasetId:string}) {
     <div className="flex items-center gap-2 border-b pb-3 text-sm"><GitBranch size={16}/><span>GIR 2.0</span><span className="text-muted-foreground">/ 本体策略编译</span></div>
     {ontology.isError&&<ErrorState error={ontology.error} onRetry={()=>void ontology.refetch()}/>}
     <section className="rounded-md border p-4 space-y-4">
-      <h2 className="font-medium">概念治理策略</h2>
+      <h2 className="font-medium">01 · 配置概念治理策略</h2>
       <p className="text-xs text-muted-foreground">仅使用已保存的人工映射审核记录。当前仅生成待审批计划，不执行数据修改。</p>
       <fieldset disabled={preview.isPending||save.isPending} className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -58,7 +59,7 @@ function Planner({projectId,datasetId}:{projectId:string;datasetId:string}) {
     </section>
     {preview.isError&&<ErrorState error={preview.error} onRetry={()=>preview.mutate()}/>}
     {preview.data&&<section className="rounded-md border p-4 space-y-4">
-      <div className="flex items-center justify-between"><h2 className="font-medium">治理 DAG / {preview.data.dag.nodes.length} 个算子</h2><span className="flex gap-1 items-center text-xs text-muted-foreground"><ShieldCheck size={14}/> 待审批 · 禁止执行</span></div>
+      <div className="flex items-center justify-between"><h2 className="font-medium">02 · 治理 DAG / {preview.data.dag.nodes.length} 个算子</h2><span className="flex gap-1 items-center text-xs text-muted-foreground"><ShieldCheck size={14}/> 待审批 · 禁止执行</span></div>
       <GirV2Dag steps={preview.data.dag.nodes} columns={preview.data.columns}/>
       <Button disabled={save.isPending} onClick={()=>save.mutate()}>保存待审批任务</Button>
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-muted-foreground text-xs border-b"><tr>{["节点","字段","算子","依赖","审核来源"].map(t=><th key={t} className="p-2 font-medium">{t}</th>)}</tr></thead><tbody>{preview.data.dag.nodes.map(n=><tr key={n.node_id} className="border-b"><td className="p-2">{n.node_id}</td><td className="p-2">{preview.data?.columns[n.operator.field_id]}</td><td className="p-2 font-mono text-xs">{n.operator.kind}</td><td className="p-2">{n.depends_on.join(", ")||"—"}</td><td className="p-2 font-mono text-xs break-all">{n.review_id}</td></tr>)}</tbody></table></div>
@@ -66,10 +67,10 @@ function Planner({projectId,datasetId}:{projectId:string;datasetId:string}) {
     </section>}
     {save.isError&&<ErrorState error={save.error} onRetry={()=>save.mutate()}/>}
     <section className="rounded-md border p-4 space-y-3">
-      <h2 className="font-medium">治理任务与审批</h2>
+      <h2 className="font-medium">03 · 审批与执行治理任务</h2>
       {jobs.isError&&<ErrorState error={jobs.error} onRetry={()=>void jobs.refetch()}/>}
       <select aria-label="治理任务" className="w-full border rounded bg-background p-2 text-sm" value={selectedJob} onChange={e=>{setSelectedJob(e.target.value);approve.reset()}}><option value="">选择已保存任务</option>{jobs.data?.map(j=><option key={j.id} value={j.id}>{({approved:"已审批",review_required:"待审批",running:"执行中",validated:"已完成",failed:"失败"} as Record<string,string>)[j.status]??j.status} · {j.id}</option>)}</select>
-      {selected&&<><GirV2Dag steps={selected.preview.dag.nodes} columns={selected.preview.columns}/><p className="text-xs break-all">执行摘要：{selected.execution_hash}</p><Button disabled={selected.status!=="review_required"||approve.isPending} onClick={()=>{if(window.confirm("确认审批当前保存的治理计划？"))approve.mutate(selected)}}>确认审批</Button><Button disabled={selected.status!=="approved"||execute.isPending} onClick={()=>{if(window.confirm("确认执行已审批治理计划？"))execute.mutate(selected)}}>{execute.isPending?"执行中…":"执行治理（管理员）"}</Button><Button variant="outline" onClick={()=>void jobs.refetch()}>刷新状态</Button>{selected.status==="validated"&&<GirV2Result base={base} jobId={selected.id}/>}</>}
+      {selected&&<><GirV2Dag steps={selected.preview.dag.nodes} columns={selected.preview.columns}/><p className="text-xs break-all">执行摘要：{selected.execution_hash}</p><Button disabled={selected.status!=="review_required"||approve.isPending} onClick={()=>{if(window.confirm("确认审批当前保存的治理计划？"))approve.mutate(selected)}}>确认审批</Button><Button disabled={selected.status!=="approved"||execute.isPending} onClick={()=>{if(window.confirm("确认执行已审批治理计划？"))execute.mutate(selected)}}>{execute.isPending?"执行中…":"执行治理（管理员）"}</Button><Button variant="outline" onClick={()=>void jobs.refetch()}>刷新状态</Button>{selected.status==="validated"&&<><GirV2Result base={base} jobId={selected.id}/><Link to="/exports" className="inline-flex rounded-md bg-foreground px-4 py-2 text-sm text-background">前往数据资产中心注册产物 →</Link></>}</>}
       {execute.isError&&<p role="alert" className="text-sm text-destructive">{execute.error.message}</p>}
       {approve.isError&&<p role="alert" className="text-sm text-destructive">{approve.error.message}</p>}
     </section>
