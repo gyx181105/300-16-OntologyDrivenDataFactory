@@ -598,3 +598,29 @@ async def asset_detail(project_id:str,dataset_id:str,asset_id:str,request:Reques
         except (ValueError,OSError):
             raise HTTPException(409,"Asset integrity check failed") from None
         return {"asset":asset_view(asset),"quality":report["quality"],"lineage":report["lineage"],"integrity":"verified","preview":preview}
+
+
+@router.get("/{dataset_id}/production-progress")
+async def production_progress(project_id:str,dataset_id:str,request:Request):
+    actor=await current_user(request)
+    if actor["role"] not in ("admin","reviewer"):
+        raise HTTPException(403,"Reviewer required")
+    async with request.app.state.database.session() as session:
+        dataset=await scoped_dataset(session,project_id,dataset_id)
+        snapshot=await project_ontology(request,await get_project(session,project_id))
+        records=latest_reviews([r for r in await project_feedback(session,project_id)
+            if r.table_id==dataset.id and r.snapshot_id==dataset.id and r.source_id==dataset.source_id
+            and r.ontology_id==snapshot.ontology_id and r.ontology_version==snapshot.version])
+        valid_ids={f"f{i}" for i in range(dataset.field_count)}
+        reviewed={r.field_id:r.decision for r in records if r.field_id in valid_ids}
+        mapped=sum(r.concept_id is not None for r in records if r.field_id in valid_ids)
+        next_offset=next((i for i in range(dataset.field_count) if f"f{i}" not in reviewed),None)
+        jobs=(await session.scalars(select(GovernanceJobV2).where(GovernanceJobV2.dataset_id==dataset_id)
+            .order_by(GovernanceJobV2.created_at.desc(),GovernanceJobV2.id.desc()).limit(30))).all()
+        assets=(await session.scalars(select(DataAssetV2).join(GovernanceJobV2,
+            DataAssetV2.job_id==GovernanceJobV2.id).where(GovernanceJobV2.dataset_id==dataset_id)
+            .order_by(DataAssetV2.created_at.desc()).limit(100))).all()
+        latest=jobs[0] if jobs else None
+        return {"total_fields":dataset.field_count,"reviewed":reviewed,"mapped":mapped,
+            "next_offset":next_offset,"latest_job":{"id":latest.id,"status":latest.status} if latest else None,
+            "asset_count":len(assets),"latest_job_registered":bool(latest and any(a.job_id==latest.id for a in assets))}
