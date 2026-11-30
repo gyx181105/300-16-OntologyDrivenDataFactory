@@ -64,6 +64,8 @@ class ModelGateway:
         self,
         config: ModelsConfig | None = None,
         *,
+        cache=None,
+        cache_scope: str | None = None,
         classification: DataClassification = (
             DataClassification.INTERNAL
         ),
@@ -77,6 +79,12 @@ class ModelGateway:
         # 数据分类应由可信任务服务确定，
         # 不能直接信任前端传入的分类。
         self._classification = classification
+        if cache is not None and not cache_scope:
+            raise ValueError('Cache scope required')
+        self._cache = cache
+        self._cache_scope = cache_scope
+        self.cache_hits = 0
+        self.cache_misses = 0
 
         self._clients = {}
 
@@ -150,6 +158,22 @@ class ModelGateway:
 
         return self._clients[key]
 
+    def _cached(self, task, config, payload, call, schema=None):
+        # 必须先授权，包括缓存命中；缓存仅供可信合成任务。
+        self._authorize_external()
+        if self._cache is None:
+            return call()
+        key = self._cache.key(self._cache_scope,
+            config.model_dump(mode="json"), "v2:" + task, payload)
+        value = self._cache.get(key)
+        if value is not None:
+            self.cache_hits += 1
+            return schema.model_validate(value) if schema else value
+        self.cache_misses += 1
+        result = call()
+        self._cache.put(key, result.model_dump(mode="json") if schema else result)
+        return result
+
     def embed(
         self,
         documents: list[str],
@@ -170,9 +194,8 @@ class ModelGateway:
                     )
                 )
 
-            return self._embedding.encode(
-                documents
-            )
+            return self._cached("embedding", self.config.embedding, documents,
+                lambda: self._embedding.encode(documents), EmbeddingResult)
 
     def rerank(
         self,
@@ -197,11 +220,9 @@ class ModelGateway:
                     )
                 )
 
-            return self._reranker.rerank(
-                query,
-                candidates,
-                top_k=top_k,
-            )
+            return self._cached("rerank", self.config.reranker,
+                [query, [x.model_dump(mode="json") for x in candidates], top_k],
+                lambda: self._reranker.rerank(query, candidates, top_k=top_k), RerankResult)
 
     def reason_semantic(
         self,
@@ -224,10 +245,8 @@ class ModelGateway:
                     )
                 )
 
-            return self._semantic_llm.complete_json(
-                system_prompt,
-                payload,
-            )
+            return self._cached("semantic", self.config.semantic_llm, [system_prompt, payload],
+                lambda: self._semantic_llm.complete_json(system_prompt, payload))
 
     def reason_expert(
         self,
@@ -250,10 +269,8 @@ class ModelGateway:
                     )
                 )
 
-            return self._expert_llm.complete_json(
-                system_prompt,
-                payload,
-            )
+            return self._cached("expert", self.config.expert_llm, [system_prompt, payload],
+                lambda: self._expert_llm.complete_json(system_prompt, payload))
 
     def usage_report(self) -> list[dict]:
 
