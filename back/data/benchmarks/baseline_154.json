@@ -1,0 +1,95 @@
+{
+  "synthetic": true,
+  "baseline": {
+    "case_count": 7,
+    "semantic_accuracy": 0.7142857142857143,
+    "mapping_accuracy": 0.6666666666666666,
+    "recall_at_5": 0.8333333333333334,
+    "review_rate": 1.0,
+    "cases": [
+      {
+        "field": "patient_id",
+        "expected_semantic": "person_identifier",
+        "semantic": "person_identifier",
+        "expected_concept": "medical.patient_id",
+        "concept": "medical.patient_id",
+        "candidate_ids": [
+          "medical.patient_id"
+        ],
+        "review_required": true
+      },
+      {
+        "field": "PAT_NO",
+        "expected_semantic": "person_identifier",
+        "semantic": "unknown",
+        "expected_concept": "medical.patient_id",
+        "concept": null,
+        "candidate_ids": [],
+        "review_required": true
+      },
+      {
+        "field": "afp",
+        "expected_semantic": "lab_measurement",
+        "semantic": "lab_measurement",
+        "expected_concept": "medical.afp",
+        "concept": "medical.afp",
+        "candidate_ids": [
+          "medical.afp"
+        ],
+        "review_required": true
+      },
+      {
+        "field": "AFP_VAL",
+        "expected_semantic": "lab_measurement",
+        "semantic": "unknown",
+        "expected_concept": "medical.afp",
+        "concept": "medical.afp",
+        "candidate_ids": [
+          "medical.afp"
+        ],
+        "review_required": true
+      },
+      {
+        "field": "admission_time",
+        "expected_semantic": "admission_time",
+        "semantic": "admission_time",
+        "expected_concept": "medical.admission",
+        "concept": "medical.admission",
+        "candidate_ids": [
+          "medical.admission"
+        ],
+        "review_required": true
+      },
+      {
+        "field": "RY_RQ",
+        "expected_semantic": "admission_time",
+        "semantic": "admission_time",
+        "expected_concept": "medical.admission",
+        "concept": null,
+        "candidate_ids": [
+          "medical.admission"
+        ],
+        "review_required": true
+      },
+      {
+        "field": "opaque_xyz",
+        "expected_semantic": "unknown",
+        "semantic": "unknown",
+        "expected_concept": null,
+        "concept": null,
+        "candidate_ids": [],
+        "review_required": true
+      }
+    ]
+  },
+  "stress": {
+    "width": 154,
+    "rows": 10,
+    "profile_seconds": 0.014760333000026549,
+    "total_seconds": 0.07736079100004645,
+    "python_peak_bytes": 864927,
+    "fields_per_second": 1990.6725100562576,
+    "result_count": 154,
+    "scope": "profiling, context graph, rule semantic recognition; excludes model calls and persistence"
+  }
+}
