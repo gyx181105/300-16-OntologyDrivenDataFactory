@@ -1,0 +1,557 @@
+{
+  "analysis_version": "0.1.0",
+  "model": "deepseek-chat",
+  "total_fields": 154,
+  "semantic_error_count": 39,
+  "error_categories": {
+    "shared_uncertainty_rejection": 39
+  },
+  "errors": [
+    {
+      "field_id": "f88",
+      "field_name": "payment_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f88",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "支付流水标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f89",
+      "field_name": "transaction_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f89",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "交易标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f90",
+      "field_name": "insurance_order_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f90",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "保险订单标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f91",
+      "field_name": "device_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f91",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "设备标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f92",
+      "field_name": "equipment_no",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f92",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "设备编号，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f93",
+      "field_name": "sample_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f93",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "样本标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f94",
+      "field_name": "specimen_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f94",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "标本标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f95",
+      "field_name": "lab_order_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f95",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "检验申请单标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f96",
+      "field_name": "department_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f96",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "科室标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f97",
+      "field_name": "ward_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f97",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "病区标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f98",
+      "field_name": "bed_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f98",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "床位标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f99",
+      "field_name": "room_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f99",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "房间标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f100",
+      "field_name": "product_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f100",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "产品标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f101",
+      "field_name": "material_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f101",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "物资标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f102",
+      "field_name": "batch_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f102",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "批次标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f103",
+      "field_name": "document_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f103",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "文档标识，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f104",
+      "field_name": "report_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f104",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "报告编号是业务标识符，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f105",
+      "field_name": "file_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f105",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "文件编号是业务标识符，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f106",
+      "field_name": "task_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f106",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "任务编号是业务标识符，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f107",
+      "field_name": "record_id",
+      "expected_semantic": "identifier",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f107",
+        "semantic_type": "identifier",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "记录编号是业务标识符，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f108",
+      "field_name": "discharge_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f108",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "出院日期，非入院时间，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f109",
+      "field_name": "discharge_time",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f109",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "出院时间，非入院时间，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f110",
+      "field_name": "operation_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f110",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "手术日期，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f111",
+      "field_name": "operation_time",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f111",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "手术时间，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f112",
+      "field_name": "surgery_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f112",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "外科手术日期，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f113",
+      "field_name": "registration_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f113",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "登记日期，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f114",
+      "field_name": "payment_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f114",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "支付日期，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f115",
+      "field_name": "invoice_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f115",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "发票日期，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f116",
+      "field_name": "report_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f116",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "报告日期，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f117",
+      "field_name": "report_time",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f117",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "报告时间，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f118",
+      "field_name": "sample_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f118",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "样本日期，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f119",
+      "field_name": "collection_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f119",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "采集日期，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f120",
+      "field_name": "test_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f120",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "检验日期，本体中无对应概念，仅能确定为日期类型"
+      }
+    },
+    {
+      "field_id": "f121",
+      "field_name": "review_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f121",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "复核日期，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f122",
+      "field_name": "approval_date",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f122",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "审批日期，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f123",
+      "field_name": "created_at",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f123",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "创建时间，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f124",
+      "field_name": "updated_at",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f124",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "更新时间，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f126",
+      "field_name": "出院日期",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f126",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "出院日期，非入院时间，本体中无对应概念"
+      }
+    },
+    {
+      "field_id": "f127",
+      "field_name": "检查日期",
+      "expected_semantic": "date",
+      "actual_semantic": "unknown",
+      "category": "shared_uncertainty_rejection",
+      "model_prediction": {
+        "field_id": "f127",
+        "semantic_type": "date",
+        "concept_id": null,
+        "uncertainty": "high",
+        "reason": "检查日期，本体中无对应概念"
+      }
+    }
+  ]
+}
