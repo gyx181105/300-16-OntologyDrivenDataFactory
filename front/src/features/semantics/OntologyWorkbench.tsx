@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { DraftGraph } from "@/components/ontology-draft-view/DraftGraph"
 import { EntityBoard } from "@/components/ontology-draft-view/EntityBoard"
@@ -10,7 +10,7 @@ import {
 type Review = "pending" | "confirmed" | "rejected"
 export type EditableDraft = {
   concepts: { concept_id: string; label: string; description: string }[]
-  mappings: { field_id: string; concept_id: string | null; description: string }[]
+  mappings: { field_id: string; concept_id: string | null; business_name?: string; description: string }[]
   relations: { subject: string; predicate: string; object: string }[]
   rules: { concept_id: string; description: string }[]
 }
@@ -36,6 +36,7 @@ type Props = {
   businessNames?: Record<string, string>
   busy: boolean
   onSave: (value: EditPayload) => void
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 const control = "rounded border bg-background px-2 py-1 text-sm w-full"
@@ -47,6 +48,7 @@ export function OntologyWorkbench({
   businessNames,
   busy,
   onSave,
+  onDirtyChange,
 }: Props) {
   const [value, setValue] = useState<EditPayload>(() => ({
     draft,
@@ -57,15 +59,20 @@ export function OntologyWorkbench({
       fields.map((f) => [
         f.field_id,
         businessNames?.[f.field_id] ??
-          draft.concepts.find(
-            (c) =>
-              c.concept_id ===
-              draft.mappings.find((m) => m.field_id === f.field_id)?.concept_id,
-          )?.label ??
+          draft.mappings.find((m) => m.field_id === f.field_id)?.business_name ??
           "",
       ]),
     ),
   }))
+  const baseline = useMemo(() => JSON.stringify({draft,reviews:Object.fromEntries(fields.map(f=>[f.field_id,reviews?.[f.field_id]??"pending"])),business_names:Object.fromEntries(fields.map(f=>[f.field_id,businessNames?.[f.field_id]??draft.mappings.find(m=>m.field_id===f.field_id)?.business_name??""]))}),[draft,fields,reviews,businessNames])
+  const dirty = JSON.stringify(value) !== baseline
+  useEffect(()=>{onDirtyChange?.(dirty)},[dirty,onDirtyChange])
+  useEffect(()=>{
+    if(!dirty)return
+    const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""}
+    window.addEventListener("beforeunload",warn)
+    return ()=>window.removeEventListener("beforeunload",warn)
+  },[dirty])
   const [tab, setTab] = useState<Tab>("graph")
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState("all")
@@ -80,10 +87,23 @@ export function OntologyWorkbench({
     [model, selectedSet],
   )
 
-  const resetReviews = () =>
-    Object.fromEntries(fields.map((f) => [f.field_id, "pending" as Review]))
+  // 只重新审核受概念、关系或规则变更影响的字段。
   const changeDraft = (next: EditableDraft) =>
-    setValue((v) => ({ ...v, draft: next, reviews: resetReviews() }))
+    setValue((v) => {
+      const affected = new Set<string>()
+      const changed = <T,>(before: T[], after: T[], mark: (item: T) => void) => {
+        const old = new Set(before.map(x => JSON.stringify(x)))
+        const fresh = new Set(after.map(x => JSON.stringify(x)))
+        before.filter(x => !fresh.has(JSON.stringify(x))).forEach(mark)
+        after.filter(x => !old.has(JSON.stringify(x))).forEach(mark)
+      }
+      changed(v.draft.concepts, next.concepts, c => affected.add(c.concept_id))
+      changed(v.draft.relations, next.relations, r => { affected.add(r.subject); affected.add(r.object) })
+      changed(v.draft.rules, next.rules, r => affected.add(r.concept_id))
+      const reviews = {...v.reviews}
+      for (const m of next.mappings) if (m.concept_id && affected.has(m.concept_id)) reviews[m.field_id] = "pending"
+      return {...v, draft: next, reviews}
+    })
   const updateField = (
     id: string,
     patch: Partial<EditableDraft["mappings"][number]>,
@@ -94,7 +114,7 @@ export function OntologyWorkbench({
       draft: {
         ...v.draft,
         mappings: v.draft.mappings.map((m) =>
-          m.field_id === id ? { ...m, ...patch } : m,
+          m.field_id === id ? { ...m, ...patch, ...(name === undefined ? {} : {business_name:name}) } : m,
         ),
       },
       business_names:
@@ -106,6 +126,7 @@ export function OntologyWorkbench({
     d.mappings.some((m) => m.field_id === id && m.concept_id && m.description.trim())
   const visible = fields.filter(
     (f) =>
+      (!selectedFieldIds || selectedFieldIds.has(f.field_id)) &&
       (filter === "all" || value.reviews[f.field_id] === filter) &&
       (f.name + " " + value.business_names[f.field_id])
         .toLowerCase()
@@ -154,7 +175,7 @@ export function OntologyWorkbench({
           <span>关系 {d.relations.length}</span>
         </div>
         <Button disabled={busy} onClick={() => onSave(value)}>
-          {busy ? "保存中…" : "保存编辑与审核"}
+          {busy ? "保存中…" : dirty ? "保存编辑与审核（未保存）" : "保存编辑与审核"}
         </Button>
       </div>
 
@@ -248,7 +269,6 @@ export function OntologyWorkbench({
             </div>
             <div className="max-h-[650px] space-y-2 overflow-auto">
               {visible
-                .filter((f) => !selectedFieldIds || selectedFieldIds.has(f.field_id))
                 .map((f) => {
                   const m = d.mappings.find((x) => x.field_id === f.field_id)
                   return (
