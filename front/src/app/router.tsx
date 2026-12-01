@@ -5,6 +5,7 @@ import { ProductionPage } from "@/features/dashboard/ProductionPage"
 import { LearningPage } from "@/features/evolution/LearningPage"
 import { CognitivePage } from "@/features/semantics/CognitivePage"
 import { AssetPage } from "@/features/assets/AssetPage"
+import { AssetDetailPage } from "@/features/assets/AssetDetailPage"
 import { GirV2Page } from "@/features/governance/GirV2Page"
 import { RulePackListPage } from "@/features/rule-catalog/RulePackListPage"
 import { RuleLibraryPage } from "@/features/rule-catalog/RuleLibraryPage"
@@ -281,7 +282,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         status: "partial",
       },
       {
-        id: "gir-v2", path: "/gir-v2", title: "智能治理编译器", titleEn: "GIR 2.0",
+        id: "gir-v2", path: "/gir-v2", title: "治理生产", titleEn: "Governance",
         description: "本体策略与审核映射驱动的治理计划", group: "governance", icon: Workflow, status: "partial",
       },
       {
@@ -338,6 +339,17 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         group: "quality",
         icon: PackageCheck,
         status: "partial",
+      },
+      {
+        id: "export-detail",
+        path: "/exports/:assetId",
+        title: "资产详情",
+        titleEn: "Asset Detail",
+        description: "单条数据资产结构与来源",
+        group: "quality",
+        icon: PackageCheck,
+        status: "partial",
+        hidden: true,
       },
       { id: "learning-factory", path: "/learning-factory", title: "持续学习工厂", titleEn: "Learning Factory", description: "训练样本与可信知识回流", group: "quality", icon: BrainCircuit, status: "partial" },
       {
@@ -529,6 +541,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         case "quality": return <QualityPage />
         case "lineage": return <LineagePage />
         case "exports": return <AssetPage />
+        case "export-detail": return <AssetDetailPage />
         case "gir-v2": return <GirV2Page />
         case "rules": return <RulePackListPage />
         case "rule-library": return <RuleLibraryPage />

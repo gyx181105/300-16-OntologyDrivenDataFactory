@@ -17,7 +17,7 @@ export const productionSteps = [
     title: "治理生产",
     hint: "添加策略 → 编译 → 保存 → 审批 → 执行",
   },
-  { path: "/exports", title: "数据资产", hint: "注册已完成任务，查看质量与血缘" },
+  { path: "/exports", title: "数据资产", hint: "登记治理产物，下载并回看来源" },
   {
     path: "/learning-factory",
     title: "持续学习",

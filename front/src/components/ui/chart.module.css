@@ -1,0 +1,42 @@
+/* Scoped to ChartContainer: no global SVG or business layout overrides. */
+.chart { min-width: 0; font-family: var(--font-sans); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart :global(.recharts-cartesian-axis-tick-value) { fill: var(--chart-axis); font-size: 12px; }
+.chart :global(.recharts-cartesian-grid line),
+.chart :global(.recharts-polar-grid-angle line),
+.chart :global(.recharts-polar-grid-concentric path) { stroke: var(--chart-grid); }
+.chart :global(.recharts-cartesian-grid line) { stroke-dasharray: 3 3; }
+.chart :global(.recharts-cartesian-axis-line),
+.chart :global(.recharts-cartesian-axis-tick-line) { stroke: var(--chart-grid); }
+.chart :global(.recharts-tooltip-wrapper) { max-width: 100%; }
+.chart :global(.recharts-surface):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+
+.chart :global(.recharts-line-curve), .chart :global(.recharts-area-curve) { stroke-width: 2px; }
+
+.donut {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(132px, auto);
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.sideLegend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.sideLegend li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+.sideLegend i { width: 8px; height: 8px; border-radius: 999px; }
+.sideLegend b { font-weight: 400; color: var(--foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 900px) { .donut { grid-template-columns: minmax(0, 1fr); } }

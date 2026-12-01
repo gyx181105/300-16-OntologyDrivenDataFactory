@@ -8,7 +8,13 @@ import { ErrorState } from "@/components/common/ErrorState"
 import { apiClient } from "@/api/client"
 import { getAlignment } from "@/api/ontology"
 import { getRulePack, removeRuleItem, saveRulePack, upsertRuleItem } from "./store"
-import { describeRuleOps, type RuleItem, type RuleOps, type RulePack } from "./types"
+import {
+  describeRuleOps,
+  QUALITY_DIM_LABEL,
+  type RuleItem,
+  type RuleOps,
+  type RulePack,
+} from "./types"
 
 type FieldRow = {
   field_id: string
@@ -75,6 +81,13 @@ function hydratePolicies(pack: RulePack, fields: FieldRow[]): Record<string, Fie
   const byName = new Map(fields.map((f) => [f.name, f.field_id]))
   const byId = new Map(fields.map((f) => [f.field_id, f.field_id]))
   const next: Record<string, FieldPolicy> = {}
+  // 通配 * 先作为基线
+  for (const item of pack.items) {
+    if (item.target.kind !== "concept_label" || item.target.value !== "*") continue
+    const policy = policyFromOps(item.ops)
+    if (!isActive(policy)) continue
+    for (const f of fields) next[f.field_id] = policy
+  }
   for (const item of pack.items) {
     let fieldId: string | undefined
     if (item.target.kind === "field_name") fieldId = byName.get(item.target.value)
@@ -378,11 +391,17 @@ function LibraryEditor({
   const clearAll = () => setPolicies({})
 
   const save = () => {
-    const items = buildItems(fields, policies)
+    const fieldItems = buildItems(fields, policies)
+    // 保留质量维度等非字段级条目，避免保存字段处理时冲掉标准规则
+    const preserved = pack.items.filter((i) => i.target.kind !== "field_name")
+    const items = [...preserved, ...fieldItems]
     saveRulePack({ ...pack, items })
     setTick((n) => n + 1)
-    setMessage(`已保存 ${items.length} 条字段处理规则到规则库`)
+    setMessage(`已保存 ${fieldItems.length} 条字段处理规则到规则库`)
   }
+
+  const qualityItems = pack.items.filter((i) => i.quality)
+  const fieldItemsOnly = pack.items.filter((i) => i.target.kind === "field_name")
 
   return (
     <div className="space-y-5">
@@ -390,8 +409,36 @@ function LibraryEditor({
         <Button asChild variant="outline" size="sm">
           <Link to="/rules">← 治理规则列表</Link>
         </Button>
-       
       </div>
+
+      {qualityItems.length > 0 && (
+        <section className="rounded-md border p-4 space-y-3">
+          <div>
+            <h2 className="font-medium">质量维度</h2>
+            <p className="text-xs text-muted-foreground mt-1">
+              {pack.description || "本规则包声明的质量检测维度，执行后计入质量报告。"}
+            </p>
+          </div>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {qualityItems.map((item) => (
+              <li
+                key={item.id}
+                className="rounded border bg-muted/20 px-3 py-2 text-sm"
+              >
+                <div className="font-medium">
+                  {item.quality
+                    ? QUALITY_DIM_LABEL[item.quality.dim]
+                    : item.name}
+                </div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {item.name}
+                  {item.note ? ` · ${item.note}` : ""}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {(fields.length > 0 || load.isError || message) && (
         <section className="rounded-md border p-4 space-y-3">
@@ -458,17 +505,17 @@ function LibraryEditor({
         </section>
       )}
 
-      {pack.items.length > 0 && !fields.length && (
+      {fieldItemsOnly.length > 0 && !fields.length && (
         <section className="rounded-md border p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>已保存处理 {pack.items.length} 条</span>
+            <span>已保存字段处理 {fieldItemsOnly.length} 条</span>
             <Button onClick={() => load.mutate()} disabled={load.isPending}>
               {load.isPending ? "加载中…" : "继续添加清洗规则"}
             </Button>
           </div>
           <RuleTable
             emptyText="暂无规则"
-            rows={pack.items.map((item) => {
+            rows={fieldItemsOnly.map((item) => {
               const policy = policyFromOps(item.ops)
               return {
                 key: item.id,
@@ -491,6 +538,19 @@ function LibraryEditor({
               }
             })}
           />
+        </section>
+      )}
+
+      {!fields.length && fieldItemsOnly.length === 0 && (
+        <section className="rounded-md border p-4 space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {qualityItems.length
+              ? "已包含标准质量维度。选择数据集后可继续配置字段级清洗。"
+              : "暂无字段级清洗规则。选择数据集后开始配置。"}
+          </p>
+          <Button onClick={() => load.mutate()} disabled={load.isPending}>
+            {load.isPending ? "加载中…" : "加载字段并配置清洗"}
+          </Button>
         </section>
       )}
     </div>

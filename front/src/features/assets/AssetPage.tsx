@@ -1,57 +1,232 @@
-import { Link, useLocation } from "react-router-dom"
-import { useEffect, useState } from "react"
-import { useQuery,useMutation } from "@tanstack/react-query"
+import { Link, useLocation, useNavigate } from "react-router-dom"
+import { useEffect, useMemo, useState } from "react"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { WorkspaceLayout } from "@/layouts/WorkspaceLayout"
 import { DatasetSelector } from "@/features/metadata/DatasetSelector"
 import { apiClient } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/common/ErrorState"
-import { Database, GitBranch } from "lucide-react"
-import { downloadArtifact } from "@/features/governance/downloadArtifact"
+import {
+  formatRows,
+  formatTime,
+  shortId,
+  type AssetSummary,
+} from "@/components/asset-detail"
 
-type Asset={id:string;name:string;job_id:string;created_at:string;manifest:{version:number;rows:number;sha256:string;source_dataset_id:string;ontology_id:string;ontology_version:string;policy_version:string;schema:{name:string;type:string;nullable:boolean}[]}}
-function Registry({projectId,datasetId}:{projectId:string;datasetId:string}){
- const location=useLocation()
- const handoffJobId=(location.state as {jobId?:string}|null)?.jobId??""
- const base="/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/gir-v2"
- const assets=useQuery({queryKey:["assets-v2",base],queryFn:async()=> (await apiClient.get<Asset[]>(base+"/assets")).data})
- const jobs=useQuery({queryKey:["asset-jobs",base],queryFn:async()=> (await apiClient.get<{id:string;status:string}[]>(base+"/jobs")).data})
- const [job,setJob]=useState(handoffJobId)
- const [name,setName]=useState(handoffJobId?`治理产物-${handoffJobId.slice(0,8)}`:"")
- const [selected,setSelected]=useState("")
- const asset=assets.data?.find(a=>a.id===selected)??assets.data?.[0]
- const eligible=jobs.data?.filter(j=>j.status==="validated"&&!assets.data?.some(a=>a.job_id===j.id))??[]
- const activeJob=eligible.find(j=>j.id===job)?.id??eligible.find(j=>j.id===handoffJobId)?.id??eligible[0]?.id??""
- const [search,setSearch]=useState("")
- const [schemaSearch,setSchemaSearch]=useState("")
- const [tab,setTab]=useState("schema")
- const [offset,setOffset]=useState(0)
- const detail=useQuery({queryKey:["asset-detail",base,asset?.id,offset],enabled:!!asset,queryFn:async()=>(await apiClient.get<{integrity:string;preview:{columns:string[];rows:Record<string,string|null>[];offset:number;total:number};quality:{total_rows:number;passed_rows:number;rejected_rows:number;pass_ratio:number|null;rules:{node_id:string;failed_rows:number}[]};lineage:{nodes:{node_id:string;field_id:string;concept_id:string;operator:unknown;review_id:string}[]}}>(base+"/assets/"+encodeURIComponent(asset?.id??"")+"/detail",{params:{offset}})).data})
- const publish=useMutation({mutationFn:async()=> (await apiClient.post<Asset>(base+"/jobs/"+encodeURIComponent(activeJob)+"/publish",{name:name.trim()})).data,onSuccess:a=>{setSelected(a.id);setOffset(0);setTab("quality");setJob("");setName("");void assets.refetch()}})
- const download=useMutation({mutationFn:async(assetId:string)=>downloadArtifact(base+"/assets/"+encodeURIComponent(assetId)+"/download",`asset-${assetId.slice(0,8)}.parquet`)})
- useEffect(()=>{
-  if(!handoffJobId) return
-  setJob(handoffJobId)
-  setName((prev)=>prev.trim()?prev:`治理产物-${handoffJobId.slice(0,8)}`)
- },[handoffJobId])
- return <div className="space-y-5">
- <section className="border rounded-lg p-4 space-y-2"><h2 className="font-semibold">高质量数据资产 · 使用流程</h2><p className="text-sm text-muted-foreground">先完成智能语义审核，再编译、审批和执行治理任务，最后注册合格 Parquet 产物。注册不等于全面质量认证。</p><div className="flex gap-4 text-sm"><Link className="underline" to="/cognitive-v2">语义审核</Link><Link className="underline" to="/gir-v2">治理执行</Link><Link className="underline" to="/learning-factory">持续学习</Link></div></section><div className="grid grid-cols-3 gap-3">{[["当前目录资产",assets.data?.length],["记录总数",assets.data?.reduce((n,a)=>n+a.manifest.rows,0)],["可注册任务",jobs.data?.filter(j=>j.status==="validated"&&!assets.data?.some(a=>a.job_id===j.id)).length]].map(([k,v])=><div key={k} className="border rounded-lg p-4"><p className="text-xs text-muted-foreground">{k}</p><p className="text-2xl font-semibold tabular-nums">{v??"—"}</p></div>)}</div>
- <div className="flex items-center gap-2 text-sm"><Database size={16}/> 数据资产目录 <span className="text-muted-foreground">/ Parquet</span></div>
- {assets.isError&&<ErrorState error={assets.error} onRetry={()=>void assets.refetch()}/>}
- {jobs.isError&&<ErrorState error={jobs.error} onRetry={()=>void jobs.refetch()}/>}
- <section className="border rounded-md p-4 space-y-3"><h2 className="font-medium">注册治理产物</h2><p className="text-xs text-muted-foreground">仅管理员可注册已完成治理的合格产物，不包含隔离数据。</p>
- {handoffJobId&&eligible.some(j=>j.id===handoffJobId)&&<p role="status" className="rounded-md border border-foreground/20 bg-muted/40 px-3 py-2 text-sm">已带入刚完成的治理任务，可直接命名并注册。</p>}
- {assets.data&&jobs.data&&eligible.length===0&&<div className="rounded-md bg-muted p-3 text-sm">暂无待注册产物。<Link className="underline" to="/gir-v2">查看治理任务 →</Link></div>}
- <fieldset disabled={publish.isPending||!assets.data||!jobs.data} className="flex flex-wrap gap-2">
- <select aria-label="治理任务" className="border rounded bg-background p-2 text-sm" value={activeJob} onChange={e=>setJob(e.target.value)}><option value="">选择已完成任务</option>{eligible.map((j,i)=><option key={j.id} value={j.id}>{j.id===handoffJobId?"刚完成任务":i===0?"最近可注册任务":"历史任务"} · {j.id.slice(0,8)}</option>)}</select>
- <input aria-label="资产名称" placeholder="资产名称" className="border rounded bg-background p-2 text-sm" maxLength={200} value={name} onChange={e=>setName(e.target.value)}/>
- <Button disabled={!activeJob||!name.trim()||!assets.data||publish.isPending} onClick={()=>publish.mutate()}>注册资产</Button></fieldset>
- {publish.isSuccess&&<p role="status" className="text-sm text-emerald-600">资产已注册，已打开质量报告。</p>}{publish.isError&&<p role="alert" className="text-sm text-destructive">{publish.error.message}</p>}</section>
- <section className="border rounded-md p-4 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-medium">资产目录</h2><input aria-label="搜索资产" placeholder="搜索资产名称" className="border rounded bg-background p-2 text-sm" value={search} onChange={e=>setSearch(e.target.value)}/></div>
- {assets.isPending?<p className="text-sm">加载中…</p>:assets.data?.length===0?<p className="text-sm text-muted-foreground">暂无已注册资产</p>:null}
- <div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr>{["名称","版本","行数","字段数","操作"].map(t=><th className="p-2 text-xs text-muted-foreground" key={t}>{t}</th>)}</tr></thead><tbody>{assets.data?.filter(a=>a.name.toLowerCase().includes(search.toLowerCase())).map(a=><tr key={a.id} className={"border-t "+(asset?.id===a.id?"bg-muted":"")}><td className="p-2">{a.name}</td><td className="p-2">v{a.manifest.version}</td><td className="p-2">{a.manifest.rows}</td><td className="p-2">{a.manifest.schema.length}</td><td className="p-2"><Button variant="ghost" onClick={()=>{setSelected(a.id);setOffset(0)}}>{asset?.id===a.id?"当前资产":"查看详情"}</Button></td></tr>)}</tbody></table></div></section>
- {asset&&<section className="border rounded-md p-4 space-y-3"><h2 className="font-medium">{asset.name}</h2><div className="flex flex-wrap gap-2 items-center text-xs"><GitBranch size={14}/><span>源数据集 {asset.manifest.source_dataset_id}</span><span>→</span><span>治理任务 {asset.job_id}</span><span>→</span><span>资产 v{asset.manifest.version}</span></div><p className="text-xs text-muted-foreground">本体 {asset.manifest.ontology_id} / {asset.manifest.ontology_version} · 策略 {asset.manifest.policy_version}</p><p className="text-xs break-all">SHA256: {asset.manifest.sha256}</p><div className="flex flex-wrap gap-2">{[["schema","数据结构"],["preview","脱敏预览"],["quality","质量报告"],["lineage","字段血缘"]].map(([k,v])=><Button key={k} variant={tab===k?"default":"outline"} onClick={()=>setTab(k??"schema")}>{v}</Button>)}<Button variant="outline" onClick={()=>void detail.refetch()}>校验完整性</Button><Button variant="outline" disabled={download.isPending} onClick={()=>download.mutate(asset.id)}>{download.isPending?"下载中…":"下载 Parquet"}</Button></div>{download.isError&&<p role="alert" className="text-destructive text-sm">{download.error.message}</p>}{detail.isError&&<p role="alert" className="text-destructive text-sm">{detail.error.message}</p>}{detail.isFetching&&<p className="text-xs">校验中…</p>}{detail.data&&<p className="text-xs text-emerald-600">文件摘要及行数校验通过</p>}{tab==="quality"&&detail.data&&<div className="space-y-3"><div className="grid grid-cols-3 gap-2">{[["输入",detail.data.quality.total_rows],["通过",detail.data.quality.passed_rows],["隔离",detail.data.quality.rejected_rows]].map(([k,v])=><div key={k} className="border rounded p-3"><p className="text-xs">{k}</p><p className="text-xl tabular-nums">{v}</p></div>)}</div><div className="h-3 bg-muted rounded overflow-hidden"><div className="h-full bg-emerald-600" style={{width:(detail.data.quality.pass_ratio??0)*100+"%"}}/></div><p className="text-xs">规则通过率：{detail.data.quality.pass_ratio===null?"不适用":(detail.data.quality.pass_ratio*100).toFixed(1)+"%"}</p>{detail.data.quality.rules.map(r=><p key={r.node_id} className="text-sm">{r.node_id} · 失败 {r.failed_rows} 行</p>)}</div>}{tab==="lineage"&&detail.data&&<div className="space-y-2 max-h-96 overflow-auto">{detail.data.lineage.nodes.map(n=><div key={n.node_id} className="border rounded p-3 text-xs"><p>{n.field_id} → {n.concept_id} → {n.node_id}</p><p className="break-all">审核依据：{n.review_id}</p><pre className="whitespace-pre-wrap">{JSON.stringify(n.operator)}</pre></div>)}</div>}{tab==="preview"&&detail.data&&<div className="space-y-2"><p className="text-xs text-muted-foreground">仅显示前20列的空值状态，非空值统一遮蔽，不展示原始患者信息。</p><div className="overflow-auto max-h-96"><table className="text-xs whitespace-nowrap"><thead><tr>{detail.data.preview.columns.map(c=><th className="p-2" key={c}>{c}</th>)}</tr></thead><tbody>{detail.data.preview.rows.map((row,i)=><tr key={i} className="border-t">{detail.data.preview.columns.map(c=><td className="p-2" key={c}>{row[c]??"NULL"}</td>)}</tr>)}</tbody></table></div><div className="flex items-center gap-2"><Button variant="outline" disabled={offset===0||detail.isFetching} onClick={()=>setOffset(o=>Math.max(0,o-20))}>上一页</Button><span className="text-xs">{offset+detail.data.preview.rows.length} / {detail.data.preview.total}</span><Button variant="outline" disabled={offset+20>=detail.data.preview.total||detail.isFetching} onClick={()=>setOffset(o=>o+20)}>下一页</Button></div></div>}{tab==="schema"&&<div className="space-y-2"><input aria-label="搜索字段" placeholder="搜索字段名称或类型" className="border rounded bg-background p-2 text-sm w-full" value={schemaSearch} onChange={e=>setSchemaSearch(e.target.value)}/><div className="max-h-96 overflow-auto"><table className="w-full text-left text-sm"><thead><tr><th>字段</th><th>类型</th><th>可空</th></tr></thead><tbody>{asset.manifest.schema.filter(f=>(f.name+" "+f.type).toLowerCase().includes(schemaSearch.toLowerCase())).map(f=><tr key={f.name} className="border-t"><td className="p-2">{f.name}</td><td>{f.type}</td><td>{f.nullable?"是":"否"}</td></tr>)}</tbody></table></div></div>}</section>}
- <div className="flex justify-end"><Link className="rounded-md bg-foreground text-background px-4 py-2 text-sm" to="/learning-factory">查看训练样本与知识回流 →</Link></div>
- </div>
+type JobRow = { id: string; status: string }
+
+function AssetList({
+  projectId,
+  datasetId,
+}: {
+  projectId: string
+  datasetId: string
+}) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const handoffJobId =
+    (location.state as { jobId?: string } | null)?.jobId ?? ""
+
+  const base =
+    "/projects/" +
+    encodeURIComponent(projectId) +
+    "/datasets/" +
+    encodeURIComponent(datasetId) +
+    "/gir-v2"
+
+  const assets = useQuery({
+    queryKey: ["assets-v2", base],
+    queryFn: async () =>
+      (await apiClient.get<AssetSummary[]>(base + "/assets")).data,
+  })
+  const jobs = useQuery({
+    queryKey: ["asset-jobs", base],
+    queryFn: async () =>
+      (await apiClient.get<JobRow[]>(base + "/jobs")).data,
+  })
+
+  const eligible = useMemo(() => {
+    const registered = new Set((assets.data ?? []).map((a) => a.job_id))
+    return (jobs.data ?? []).filter(
+      (j) => j.status === "validated" && !registered.has(j.id),
+    )
+  }, [assets.data, jobs.data])
+
+  const [jobId, setJobId] = useState(handoffJobId)
+  const [name, setName] = useState(
+    handoffJobId ? `治理产物-${shortId(handoffJobId)}` : "",
+  )
+
+  useEffect(() => {
+    if (!handoffJobId) return
+    setJobId(handoffJobId)
+    setName((prev) =>
+      prev.trim() ? prev : `治理产物-${shortId(handoffJobId)}`,
+    )
+  }, [handoffJobId])
+
+  const activeJob =
+    eligible.find((j) => j.id === jobId)?.id ??
+    eligible.find((j) => j.id === handoffJobId)?.id ??
+    eligible[0]?.id ??
+    ""
+
+  const publish = useMutation({
+    mutationFn: async () =>
+      (
+        await apiClient.post<AssetSummary>(
+          base + "/jobs/" + encodeURIComponent(activeJob) + "/publish",
+          { name: name.trim() },
+        )
+      ).data,
+    onSuccess: (asset) => {
+      setJobId("")
+      setName("")
+      void assets.refetch()
+      navigate(`/exports/${asset.id}`)
+    },
+  })
+
+  const canRegister = eligible.length > 0
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-medium">数据资产</h1>
+          <p className="text-sm text-muted-foreground">
+            资产列表。点进去查看详情。
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/gir-v2">← 治理生产</Link>
+        </Button>
+      </div>
+
+      {(assets.isError || jobs.isError) && (
+        <ErrorState
+          error={assets.error ?? jobs.error}
+          onRetry={() => {
+            void assets.refetch()
+            void jobs.refetch()
+          }}
+        />
+      )}
+
+      {canRegister && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="治理任务"
+            className="min-w-[180px] rounded border bg-background px-3 py-2 text-sm"
+            value={activeJob}
+            disabled={publish.isPending}
+            onChange={(e) => {
+              const id = e.target.value
+              setJobId(id)
+              if (id && !name.trim()) setName(`治理产物-${shortId(id)}`)
+            }}
+          >
+            {eligible.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.id === handoffJobId ? "刚完成" : "可注册"} · {shortId(j.id)}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="资产名称"
+            className="min-w-[160px] flex-1 rounded border bg-background px-3 py-2 text-sm"
+            placeholder="资产名称"
+            maxLength={200}
+            value={name}
+            disabled={publish.isPending}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Button
+            disabled={!activeJob || !name.trim() || publish.isPending}
+            onClick={() => publish.mutate()}
+          >
+            {publish.isPending ? "注册中…" : "注册"}
+          </Button>
+        </div>
+      )}
+
+      {!canRegister && assets.data && jobs.data && (
+        <p className="text-sm text-muted-foreground">
+          暂无待注册产物。
+          <Link className="ml-1 underline" to="/gir-v2">
+            去治理
+          </Link>
+        </p>
+      )}
+
+      {publish.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {publish.error.message}
+        </p>
+      )}
+
+      {assets.isPending && (
+        <p className="text-sm text-muted-foreground">加载中…</p>
+      )}
+
+      {!assets.isPending && assets.data?.length === 0 && (
+        <p className="text-sm text-muted-foreground">还没有资产</p>
+      )}
+
+      {!!assets.data?.length && (
+        <div className="overflow-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="text-xs text-muted-foreground">
+                <th className="py-2 pr-3 font-normal">名称</th>
+                <th className="py-2 pr-3 font-normal">行数</th>
+                <th className="py-2 pr-3 font-normal">字段</th>
+                <th className="py-2 pr-3 font-normal">任务</th>
+                <th className="py-2 font-normal">时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              {assets.data.map((a) => (
+                <tr
+                  key={a.id}
+                  className="cursor-pointer border-t hover:bg-muted/40"
+                  onClick={() => navigate(`/exports/${a.id}`)}
+                >
+                  <td className="py-2.5 pr-3 font-medium">{a.name}</td>
+                  <td className="py-2.5 pr-3 tabular-nums">
+                    {formatRows(a.manifest.rows)}
+                  </td>
+                  <td className="py-2.5 pr-3 tabular-nums">
+                    {a.manifest.schema.length}
+                  </td>
+                  <td className="py-2.5 pr-3 font-mono text-xs">
+                    {shortId(a.job_id)}
+                  </td>
+                  <td className="py-2.5 text-xs text-muted-foreground">
+                    {formatTime(a.created_at)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
 }
-export function AssetPage(){return <WorkspaceLayout hideHeading title="数据资产" description="治理产物注册、结构预览与来源追踪"><DatasetSelector>{(projectId,datasetId)=><Registry key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}
+
+export function AssetPage() {
+  return (
+    <WorkspaceLayout hideHeading title="数据资产">
+      <DatasetSelector>
+        {(projectId, datasetId) => (
+          <AssetList
+            key={projectId + ":" + datasetId}
+            projectId={projectId}
+            datasetId={datasetId}
+          />
+        )}
+      </DatasetSelector>
+    </WorkspaceLayout>
+  )
+}

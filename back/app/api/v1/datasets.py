@@ -278,8 +278,12 @@ async def gir_v2_preview(project_id: str, dataset_id: str, body: PolicySnapshot,
                 table=table,ontology=snapshot,policies=body,bindings=bindings,columns=columns)
             return {"dag":prepared.dag,"execution_hash":prepared.execution_hash,
                     "columns":dict(prepared.columns),"status":"review_required","execution_enabled":False}
-        except (ValueError,OSError):
-            raise HTTPException(422,"GIR V2 requires compatible policies and reviewed mappings") from None
+        except (ValueError, OSError) as exc:
+            detail = str(exc).strip()[:200]
+            raise HTTPException(
+                422,
+                detail or "缺少已审核字段映射，或策略与本体不匹配",
+            ) from None
 
 
 from app.models.job_v2 import GovernanceJobV2
