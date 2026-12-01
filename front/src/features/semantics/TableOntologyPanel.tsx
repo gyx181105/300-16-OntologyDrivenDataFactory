@@ -1,3 +1,4 @@
+import { OntologyEditor, type EditPayload } from "./OntologyEditor"
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { apiClient } from "@/api/client"
@@ -17,6 +18,8 @@ type Result = {
   fields: {field_id:string;name:string;physical_type:string;examples?:(string|number|boolean)[]}[]
   draft: Draft
   status: string
+  reviews?: EditPayload["reviews"]
+  business_names?: Record<string,string>
 }
 
 type SavedDraft = {
@@ -86,7 +89,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
           "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/table-ontology/draft"
         )).data
       } catch (error: unknown) {
-        const status=(error as {response?:{status?:number}})?.response?.status
+        const status=(error as {status?:number;response?:{status?:number}})?.status??(error as {response?:{status?:number}})?.response?.status
         if (status===404) return null
         throw error
       }
@@ -117,10 +120,16 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
   })
 
   const job=jobQuery.data
-  const busy=start.isPending||job?.status==="queued"||job?.status==="running"
+  const busy=start.isPending|| (!!jobId&&!job&&!jobQuery.isError)||job?.status==="queued"||job?.status==="running"
   const jobResult=job?.status==="succeeded"?job.result??undefined:undefined
   const savedDraft=draftQuery.data
-  const result=jobResult??savedDraft?.result
+  const result=savedDraft?.result??jobResult
+  const save=useMutation({
+    mutationFn:async(value:EditPayload)=>(await apiClient.put<SavedDraft>(
+      "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/table-ontology/draft",
+      {...value,updated_at:savedDraft?.updated_at})).data,
+    onSuccess:(saved)=>{queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved);setJobId(null)}
+  })
   const fromSaved=!jobResult&&!!savedDraft?.result
   const stages=job?.stages?.length?job.stages:FALLBACK_STAGES
   const activeIndex=job?job.stage_index: -1
@@ -151,7 +160,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
       <p className="text-sm text-muted-foreground">按字段抽取代表值 + 少量关联行 → 语义模型 → 本体草案。无需向量检索。</p>
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm">关联行样本 <input type="number" min={1} max={20} value={limit} disabled={busy} onChange={e=>setLimit(Number(e.target.value))} className="w-20 rounded border bg-background p-2"/></label>
-        <Button disabled={busy||!Number.isInteger(limit)||limit<1||limit>20} onClick={()=>{start.reset();setJobId(null);start.mutate()}}>{busy?"生成中…":(hasDraft?"重新生成":"生成本体")}</Button>
+        <Button disabled={busy||save.isPending||!Number.isInteger(limit)||limit<1||limit>20} onClick={()=>{if(hasDraft&&!window.confirm("重新生成将覆盖当前草案和审核结果，确定继续？"))return;start.reset();save.reset();setJobId(null);start.mutate()}}>{busy?"生成中…":(hasDraft?"重新生成":"生成本体")}</Button>
       </div>
       {errorMessage&&<p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
       <p className="text-xs text-muted-foreground">字段 examples 由服务端按列去重抽取；此处仅控制少量完整行，用于辅助跨字段关系。可使用本地或已启用的外部语义模型；结果为待审核草案，离开页面后会自动恢复最近一次结果。</p>
@@ -221,6 +230,17 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
         {[["关联行",result.sampled_rows+" / "+result.total_rows],["有示例字段",result.fields.filter(f=>(f.examples?.length??0)>0).length+" / "+result.fields.length],["概念",result.draft.concepts.length],["关系",result.draft.relations.length]].map(([name,value])=><div key={name} className="rounded border p-3"><div className="text-xs text-muted-foreground">{name}</div><div className="text-xl font-semibold">{value}</div></div>)}
       </div>
 
+      {savedDraft&&!savedDraft.stale&&!draftQuery.isFetching&&<OntologyEditor
+        key={savedDraft.updated_at??datasetId}
+        draft={savedDraft.result.draft}
+        fields={savedDraft.result.fields}
+        reviews={savedDraft.result.reviews}
+        businessNames={savedDraft.result.business_names}
+        busy={save.isPending}
+        onSave={value=>save.mutate(value)}
+      />}
+      {save.isError&&<p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
+      {save.isSuccess&&<p role="status" className="text-sm">编辑与审核已保存</p>}
       <OntologyDraftView
         key={`${projectId}:${datasetId}:${result.draft.concepts.length}:${result.fields.length}`}
         draft={result.draft}
