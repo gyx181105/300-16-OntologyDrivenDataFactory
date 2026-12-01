@@ -46,6 +46,7 @@ class SemanticConcept(Contract):
 
 class FieldMeaning(Contract):
     field_id: str
+    business_name: str = Field(default="", max_length=200)
     concept_id: str | None = None
     description: str
     source_ids: tuple[str, ...] = ()
