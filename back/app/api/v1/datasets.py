@@ -855,3 +855,65 @@ async def edit_table_ontology_draft(project_id: str, dataset_id: str,
     return save_table_ontology_draft(root, project_id=project_id,
         dataset_id=dataset_id, content_hash=content_hash,
         sample_limit=saved["sample_limit"], result=result)
+
+
+from app.services import semantic_dataset as sd
+from fastapi.responses import FileResponse
+from uuid import UUID
+import pyarrow as pa
+
+async def _semantic_source(project_id, dataset_id, request):
+    actor = await current_user(request)
+    if actor["role"] not in ("admin", "reviewer"):
+        raise HTTPException(403, "Reviewer required")
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        snapshot = _dataset_snapshot(dataset)
+    settings = request.app.state.settings
+    saved = load_table_ontology_draft(settings.storage.ontology_dir,
+        project_id=project_id, dataset_id=dataset_id, content_hash=snapshot.content_hash)
+    return actor, snapshot, saved
+
+def _semantic_asset_root(request, project_id, dataset_id):
+    return request.app.state.settings.storage.datasets_dir / "semantic-assets" / str(UUID(project_id)) / str(UUID(dataset_id))
+
+@router.get("/{dataset_id}/semantic-production")
+async def semantic_production(project_id: str, dataset_id: str, request: Request):
+    _, _, saved = await _semantic_source(project_id, dataset_id, request)
+    root = _semantic_asset_root(request, project_id, dataset_id)
+    assets = [json.loads(p.read_text(encoding="utf-8")) for p in root.glob("*/manifest.json")]
+    return {"updated_at": saved["updated_at"] if saved and not saved["stale"] else None,
+            "fields": sd.suggestions(saved) if saved and not saved["stale"] else [],
+            "assets": assets}
+
+@router.post("/{dataset_id}/semantic-production/{action}")
+async def semantic_produce(project_id: str, dataset_id: str, action: Literal["preview","publish"],
+                           body: sd.BuildPlan, request: Request):
+    actor, snapshot, saved = await _semantic_source(project_id, dataset_id, request)
+    if action == "publish" and actor["role"] != "admin":
+        raise HTTPException(403, "Admin required")
+    if not saved or saved["stale"] or saved["updated_at"] != body.updated_at:
+        raise HTTPException(409, "请先保存最新字段审核结果")
+    def execute():
+        table = load_snapshot(request.app.state.settings.storage.datasets_dir, snapshot)
+        output, schema = sd.build(table, saved, body)
+        if action == "publish":
+            return sd.publish(_semantic_asset_root(request, project_id, dataset_id),
+                output, schema, body, dataset_id, snapshot.content_hash)
+        # 预览仅显示结构和数量，避免额外暴露医疗记录。
+        return {"rows": output.num_rows, "columns": output.num_columns,
+                "source_rows": table.num_rows, "schema": schema}
+    try:
+        return await run_in_threadpool(execute)
+    except (ValueError, pa.ArrowException):
+        raise HTTPException(422, "治理规则或字段选择无效，转换失败时不会发布数据集") from None
+
+@router.get("/{dataset_id}/semantic-production/assets/{asset_id}/download")
+async def semantic_download(project_id: str, dataset_id: str, asset_id: UUID, request: Request):
+    actor, _, _ = await _semantic_source(project_id, dataset_id, request)
+    if actor["role"] != "admin":
+        raise HTTPException(403, "Admin required")
+    path = _semantic_asset_root(request, project_id, dataset_id) / str(asset_id) / "dataset.parquet"
+    if not path.is_file() or not (path.parent / "manifest.json").is_file():
+        raise HTTPException(404, "Dataset asset not found")
+    return FileResponse(path, filename=f"{asset_id}.parquet", media_type="application/octet-stream")
