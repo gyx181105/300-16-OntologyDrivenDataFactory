@@ -8,7 +8,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const businessIds=["dashboard","production","projects","datasets","profiling","cognitive-v2","gir-v2","exports","learning-factory"]
   const {pathname}=useLocation()
   const [advanced,setAdvanced]=useState(false)
-  const groups=[{id:"business",title:"业务工作空间",routes:businessIds.flatMap(id=>appRoutes.filter(r=>r.id===id))},...navigationGroups.map(g=>({...g,routes:appRoutes.filter(r=>r.group===g.id&&!businessIds.includes(r.id))})).filter(g=>g.routes.length)]
+  const groups=[{id:"business",title:"业务工作空间",routes:businessIds.flatMap(id=>appRoutes.filter(r=>r.id===id&&!r.hidden))},...navigationGroups.map(g=>({...g,routes:appRoutes.filter(r=>r.group===g.id&&!businessIds.includes(r.id)&&!r.hidden)})).filter(g=>g.routes.length)]
   const showAdvanced=advanced||groups.slice(1).some(g=>g.routes.some(r=>r.path===pathname))
   return (
     <aside id="workspace-navigation" className="flex min-h-0 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground" style={{ width: collapsed ? "var(--sidebar-collapsed-width)" : "var(--sidebar-width)" }}>

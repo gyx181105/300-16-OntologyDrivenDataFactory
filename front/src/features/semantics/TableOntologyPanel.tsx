@@ -2,8 +2,10 @@ import { SemanticProduction } from "./SemanticProduction"
 import { OntologyWorkbench, type EditPayload } from "./OntologyWorkbench"
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "react-router-dom"
 import { apiClient } from "@/api/client"
 import { Button } from "@/components/ui/button"
+import type { GirPolicySeed } from "@/features/governance/gir-seed"
 
 type Draft = {
   concepts: {concept_id:string;label:string;description:string}[]
@@ -75,6 +77,7 @@ function formatUpdatedAt(value: string | null | undefined) {
 
 export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datasetId:string}) {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const [dirty,setDirty]=useState(false)
   const [limit,setLimit]=useState(3)
   const [jobId,setJobId]=useState<string|null>(null)
@@ -135,6 +138,40 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
       "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/table-ontology/draft",
       {...value,updated_at:savedDraft?.updated_at})).data,
     onSuccess:(saved)=>{queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved);setJobId(null);setDirty(false);void queryClient.invalidateQueries({queryKey:["semantic-production",projectId,datasetId]})}
+  })
+  const promote=useMutation({
+    mutationFn:async(value:EditPayload)=>{
+      const base="/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)
+      if(dirty){
+        const saved=(await apiClient.put<SavedDraft>(base+"/table-ontology/draft",{
+          ...value,updated_at:savedDraft?.updated_at,
+        })).data
+        queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved)
+        setDirty(false)
+      }
+      return (await apiClient.post<{
+        ontology_id:string
+        ontology_version:string
+        policy_version:string
+        promoted_fields:number
+        policies:GirPolicySeed["policies"]
+      }>(base+"/table-ontology/draft/promote-to-gir")).data
+    },
+    onSuccess:(data)=>{
+      void queryClient.invalidateQueries({queryKey:["gir-v2-ontology",projectId,datasetId]})
+      void queryClient.invalidateQueries({queryKey:["production-progress",projectId,datasetId]})
+      navigate("/gir-v2",{
+        state:{
+          seed:{
+            ontology_id:data.ontology_id,
+            ontology_version:data.ontology_version,
+            policy_version:data.policy_version,
+            policies:data.policies,
+            promoted_fields:data.promoted_fields,
+          } satisfies GirPolicySeed,
+        },
+      })
+    },
   })
   const fromSaved=!jobResult&&!!savedDraft?.result
   const stages=job?.stages?.length?job.stages:FALLBACK_STAGES
@@ -267,29 +304,20 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
 
     {result&&!busy&&<>
       {save.isError&&<p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
-      {save.isSuccess&&<p role="status" className="text-sm text-muted-foreground">编辑与审核已保存</p>}
-      {savedDraft&&!savedDraft.stale?(
-        <OntologyWorkbench
-          key={`${projectId}:${datasetId}`}
-          draft={savedDraft.result.draft}
-          fields={savedDraft.result.fields}
-          reviews={savedDraft.result.reviews}
-          businessNames={savedDraft.result.business_names}
-          busy={save.isPending}
-          onDirtyChange={setDirty}
-          onSave={value=>save.mutate(value)}
-        />
-      ):result?(
-        <OntologyWorkbench
-          key={`${projectId}:${datasetId}:preview`}
-          draft={result.draft}
-          fields={result.fields}
-          reviews={result.reviews}
-          businessNames={result.business_names}
-          busy
-          onSave={()=>{}}
-        />
-      ):null}
+      {promote.isError&&<p role="alert" className="text-sm text-destructive">{promote.error.message}</p>}
+      {save.isSuccess&&!dirty&&!promote.isSuccess&&<p role="status" className="text-sm text-muted-foreground">编辑与审核已保存</p>}
+      <OntologyWorkbench
+        key={`${projectId}:${datasetId}:${savedDraft?.updated_at??"local"}`}
+        draft={result.draft}
+        fields={result.fields}
+        reviews={result.reviews}
+        businessNames={result.business_names}
+        busy={save.isPending}
+        promoteBusy={promote.isPending}
+        onDirtyChange={setDirty}
+        onSave={value=>save.mutate(value)}
+        onPromote={value=>promote.mutate(value)}
+      />
     </>}
     {savedDraft&&!savedDraft.stale&&!busy&&!dirty&&<SemanticProduction projectId={projectId} datasetId={datasetId}/>}
   </section>

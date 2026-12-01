@@ -4,7 +4,8 @@ import re
 from pathlib import Path
 import pyarrow.parquet as pq
 
-def verify_asset(root: Path, artifact: dict):
+def resolve_processed(root: Path, artifact: dict) -> Path:
+    """校验合格产物路径与摘要，返回本地 Parquet 绝对路径。"""
     uri = artifact["uri"]
     if not re.fullmatch(r"governance/[a-f0-9]{32}/processed\.parquet", uri):
         raise ValueError("Invalid asset URI")
@@ -19,7 +20,10 @@ def verify_asset(root: Path, artifact: dict):
     parquet = pq.ParquetFile(path)
     if parquet.metadata.num_rows != artifact["rows"]:
         raise ValueError("Asset row count mismatch")
-    return parquet
+    return path
+
+def verify_asset(root: Path, artifact: dict):
+    return pq.ParquetFile(resolve_processed(root, artifact))
 
 def asset_schema(root, artifact):
     parquet = verify_asset(root, artifact)

@@ -6,6 +6,8 @@ import { LearningPage } from "@/features/evolution/LearningPage"
 import { CognitivePage } from "@/features/semantics/CognitivePage"
 import { AssetPage } from "@/features/assets/AssetPage"
 import { GirV2Page } from "@/features/governance/GirV2Page"
+import { RulePackListPage } from "@/features/rule-catalog/RulePackListPage"
+import { RuleLibraryPage } from "@/features/rule-catalog/RuleLibraryPage"
 import { EvolutionPage } from "@/features/evolution/EvolutionPage"
 
 import {
@@ -81,6 +83,8 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
       // Backend capability status.
       // This does not indicate frontend completion.
       status: RouteStatus
+      /** 不在侧栏展示（详情页等） */
+      hidden?: boolean
     }
     
     export interface NavigationGroup {
@@ -249,10 +253,22 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         path: "/rules",
         title: "治理规则",
         titleEn: "Governance Rules",
-        description: "管理 GIR 治理规则与算子配置",
+        description: "治理规则列表与规则库（字段/概念如何处理）",
         group: "governance",
         icon: FileCode2,
-        status: "partial",
+        status: "available",
+      },
+      {
+        id: "rule-library",
+        path: "/rules/:packId",
+        title: "规则库",
+        titleEn: "Rule Library",
+        description: "单条治理规则下的处理条目",
+        group: "governance",
+        icon: FileCode2,
+        status: "available",
+        // 详情页不进侧栏：由列表进入
+        hidden: true,
       },
       {
         id: "workflows",
@@ -386,10 +402,24 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
     ): AppRoute | undefined {
       const normalizedPath =
         pathname.replace(/\/+$/, "") || "/"
-    
-      return appRoutes.find(
+
+      const exact = appRoutes.find(
         (route) => route.path === normalizedPath
       )
+      if (exact) return exact
+
+      // 参数路由：/rules/:packId 等
+      const parametric = appRoutes
+        .filter((route) => route.path.includes(":"))
+        .sort((a, b) => b.path.length - a.path.length)
+      for (const route of parametric) {
+        const pattern = route.path
+          .split("/")
+          .map((seg) => (seg.startsWith(":") ? "[^/]+" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+          .join("/")
+        if (new RegExp(`^${pattern}$`).test(normalizedPath)) return route
+      }
+      return undefined
     }
     
     export function getRoutesByGroup(
@@ -478,6 +508,36 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
     // ==================================================
     // Route Configuration
     // ==================================================
+
+    function routeElement(route: AppRoute) {
+      switch (route.id) {
+        case "production": return <ProductionPage />
+        case "dashboard": return <DashboardPage />
+        case "projects": return <ProjectsPage />
+        case "datasets": return <DatasetsPage />
+        case "metadata": return <MetadataPage />
+        case "profiling": return <ProfilingPage />
+        case "semantics": return <SemanticPage />
+        case "context-graph": return <ContextGraphPage />
+        case "learning-factory": return <LearningPage />
+        case "evolution": return <EvolutionPage />
+        case "cognitive-v2": return <CognitivePage />
+        case "ontology": return <OntologyMappingPage />
+        case "jobs": return <JobsPage />
+        case "reviews": return <ReviewsPage />
+        case "benchmarks": return <EvaluationPage />
+        case "quality": return <QualityPage />
+        case "lineage": return <LineagePage />
+        case "exports": return <AssetPage />
+        case "gir-v2": return <GirV2Page />
+        case "rules": return <RulePackListPage />
+        case "rule-library": return <RuleLibraryPage />
+        case "workflows": return <GovernancePlanPage />
+        case "settings": return <SettingsPage />
+        case "settings-models": return <ModelSettingsPage />
+        default: return <RoutePlaceholder route={route} />
+      }
+    }
     
     const children: RouteObject[] = appRoutes.map(
       (route): RouteObject => {
@@ -485,14 +545,14 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
           return {
             id: route.id,
             index: true,
-            element: route.id === "production" ? <ProductionPage /> : route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "learning-factory" ? <LearningPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "cognitive-v2" ? <CognitivePage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "jobs" ? <JobsPage /> : route.id === "reviews" ? <ReviewsPage /> : route.id === "benchmarks" ? <EvaluationPage /> : route.id === "quality" ? <QualityPage /> : route.id === "lineage" ? <LineagePage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
+            element: routeElement(route),
           }
         }
     
         return {
           id: route.id,
           path: route.path.slice(1),
-          element: route.id === "production" ? <ProductionPage /> : route.id === "dashboard" ? <DashboardPage /> : route.id === "projects" ? <ProjectsPage /> : route.id === "datasets" ? <DatasetsPage /> : route.id === "metadata" ? <MetadataPage /> : route.id === "profiling" ? <ProfilingPage /> : route.id === "semantics" ? <SemanticPage /> : route.id === "context-graph" ? <ContextGraphPage /> : route.id === "learning-factory" ? <LearningPage /> : route.id === "evolution" ? <EvolutionPage /> : route.id === "cognitive-v2" ? <CognitivePage /> : route.id === "ontology" ? <OntologyMappingPage /> : route.id === "jobs" ? <JobsPage /> : route.id === "reviews" ? <ReviewsPage /> : route.id === "benchmarks" ? <EvaluationPage /> : route.id === "quality" ? <QualityPage /> : route.id === "lineage" ? <LineagePage /> : route.id === "exports" ? <AssetPage /> : route.id === "gir-v2" ? <GirV2Page /> : route.id === "rules" || route.id === "workflows" ? <GovernancePlanPage /> : route.id === "settings" ? <SettingsPage /> : route.id === "settings-models" ? <ModelSettingsPage /> : <RoutePlaceholder route={route} />,
+          element: routeElement(route),
         }
       }
     )

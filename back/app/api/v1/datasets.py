@@ -618,6 +618,93 @@ async def asset_detail(project_id:str,dataset_id:str,asset_id:str,request:Reques
         return {"asset":asset_view(asset),"quality":report["quality"],"lineage":report["lineage"],"integrity":"verified","preview":preview}
 
 
+from fastapi.responses import FileResponse
+from app.services.asset_v2 import resolve_processed
+import re as _re
+
+
+def _safe_download_name(name: str, fallback: str) -> str:
+    cleaned = _re.sub(r"[^\w\u4e00-\u9fff.-]+", "_", (name or "").strip())[:80]
+    return f"{cleaned or fallback}.parquet"
+
+
+async def _validated_processed_artifact(session, project_id: str, dataset_id: str, job_id: str):
+    await scoped_dataset(session, project_id, dataset_id)
+    result = await session.scalar(
+        select(GovernanceResultV2)
+        .join(GovernanceJobV2, GovernanceResultV2.job_id == GovernanceJobV2.id)
+        .where(
+            GovernanceJobV2.id == job_id,
+            GovernanceJobV2.dataset_id == dataset_id,
+            GovernanceJobV2.status == "validated",
+        )
+    )
+    if result is None:
+        raise HTTPException(404, "Validated result required")
+    report = json.loads(result.report_json)
+    return report["publication"]["artifacts"]["processed"]
+
+
+@router.get("/{dataset_id}/gir-v2/jobs/{job_id}/download")
+async def download_job_processed(project_id: str, dataset_id: str, job_id: str, request: Request):
+    """下载已执行治理的合格 Parquet（不含隔离数据）。仅管理员。"""
+    actor = await current_user(request)
+    if actor["role"] != "admin":
+        raise HTTPException(403, "Administrator required")
+    async with request.app.state.database.session() as session:
+        artifact = await _validated_processed_artifact(session, project_id, dataset_id, job_id)
+    try:
+        path = await run_in_threadpool(
+            resolve_processed, request.app.state.settings.storage.artifacts_dir, artifact,
+        )
+    except (ValueError, OSError):
+        raise HTTPException(409, "Asset integrity check failed") from None
+    return FileResponse(
+        path,
+        media_type="application/octet-stream",
+        filename=_safe_download_name(f"processed-{job_id[:8]}", "processed"),
+    )
+
+
+@router.get("/{dataset_id}/gir-v2/assets/{asset_id}/download")
+async def download_asset_processed(project_id: str, dataset_id: str, asset_id: str, request: Request):
+    """下载已注册资产的合格 Parquet。仅管理员。"""
+    actor = await current_user(request)
+    if actor["role"] != "admin":
+        raise HTTPException(403, "Administrator required")
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session, project_id, dataset_id)
+        row = (await session.execute(
+            select(DataAssetV2, GovernanceResultV2)
+            .join(GovernanceJobV2, DataAssetV2.job_id == GovernanceJobV2.id)
+            .join(GovernanceResultV2, GovernanceResultV2.job_id == GovernanceJobV2.id)
+            .where(
+                DataAssetV2.id == asset_id,
+                GovernanceJobV2.dataset_id == dataset_id,
+                GovernanceJobV2.status == "validated",
+            )
+        )).first()
+        if row is None:
+            raise HTTPException(404, "Asset not found")
+        asset, result = row
+        report = json.loads(result.report_json)
+        manifest = json.loads(asset.manifest_json)
+        artifact = report["publication"]["artifacts"]["processed"]
+        if artifact["sha256"] != manifest["sha256"] or artifact["rows"] != manifest["rows"]:
+            raise HTTPException(409, "Manifest mismatch")
+    try:
+        path = await run_in_threadpool(
+            resolve_processed, request.app.state.settings.storage.artifacts_dir, artifact,
+        )
+    except (ValueError, OSError):
+        raise HTTPException(409, "Asset integrity check failed") from None
+    return FileResponse(
+        path,
+        media_type="application/octet-stream",
+        filename=_safe_download_name(asset.name, f"asset-{asset_id[:8]}"),
+    )
+
+
 @router.get("/{dataset_id}/production-progress")
 async def production_progress(project_id:str,dataset_id:str,request:Request):
     actor=await current_user(request)
@@ -858,9 +945,15 @@ async def edit_table_ontology_draft(project_id: str, dataset_id: str,
 
 
 from app.services import semantic_dataset as sd
-from fastapi.responses import FileResponse
 from uuid import UUID
 import pyarrow as pa
+from app.services.ontology_inspection import save_ontology
+from app.services.table_ontology_promote import (
+    build_feedback_rows,
+    collect_confirmed,
+    default_policies,
+    merge_draft_concepts,
+)
 
 async def _semantic_source(project_id, dataset_id, request):
     actor = await current_user(request)
@@ -917,3 +1010,83 @@ async def semantic_download(project_id: str, dataset_id: str, asset_id: UUID, re
     if not path.is_file() or not (path.parent / "manifest.json").is_file():
         raise HTTPException(404, "Dataset asset not found")
     return FileResponse(path, filename=f"{asset_id}.parquet", media_type="application/octet-stream")
+
+
+@router.post("/{dataset_id}/table-ontology/draft/promote-to-gir")
+async def promote_table_ontology_to_gir(
+    project_id: str, dataset_id: str, request: Request,
+):
+    """将已确认字段映射写入 Feedback，并返回 GIR 默认可预填策略。"""
+    actor = await current_user(request)
+    if actor["role"] not in ("admin", "reviewer"):
+        raise HTTPException(403, "Reviewer required")
+    async with request.app.state.database.transaction() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        project = await get_project(session, project_id)
+        content_hash = dataset.content_hash
+        root = request.app.state.settings.storage.ontology_dir
+        saved = load_table_ontology_draft(
+            root, project_id=project_id, dataset_id=dataset_id,
+            content_hash=content_hash,
+        )
+        if saved is None:
+            raise HTTPException(404, "尚无本体草案")
+        if saved["stale"]:
+            raise HTTPException(409, "数据已变更，请重新生成并审核后再晋升")
+        result = saved["result"]
+        try:
+            confirmed = collect_confirmed(result)
+        except ValueError:
+            raise HTTPException(422, "存在不完整的已确认字段") from None
+        if not confirmed:
+            raise HTTPException(422, "请先确认至少一个字段映射")
+        try:
+            snapshot = await project_ontology(request, project)
+        except HTTPException:
+            raise
+        draft_concepts = list((result.get("draft") or {}).get("concepts") or [])
+        try:
+            snapshot, id_map, changed = merge_draft_concepts(
+                snapshot, draft_concepts=draft_concepts, confirmed_fields=confirmed,
+            )
+            if changed:
+                await run_in_threadpool(
+                    save_ontology, request.app.state.settings.ontology, snapshot,
+                )
+            feedbacks = build_feedback_rows(
+                project_id=project_id,
+                dataset=dataset,
+                reviewer_id=actor["id"],
+                snapshot=snapshot,
+                confirmed_fields=confirmed,
+                concept_id_map=id_map,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)[:200] or "晋升失败") from None
+        for item in feedbacks:
+            session.add(MappingFeedback(
+                project_id=project_id,
+                dataset_id=dataset_id,
+                field_id=item.field_id,
+                payload=item.model_dump_json(),
+            ))
+        concept_ids = [f.concept_id for f in feedbacks if f.concept_id]
+        policies = default_policies(concept_ids)
+        return {
+            "ontology_id": snapshot.ontology_id,
+            "ontology_version": snapshot.version,
+            "policy_version": "table-promote-1",
+            "promoted_fields": len(feedbacks),
+            "ontology_extended": changed,
+            "concept_id_map": id_map,
+            "bindings": [
+                {
+                    "field_id": f.field_id,
+                    "field_name": f.field_name,
+                    "concept_id": f.concept_id,
+                    "feedback_id": f.feedback_id,
+                }
+                for f in feedbacks
+            ],
+            "policies": [p.model_dump(mode="json") for p in policies],
+        }

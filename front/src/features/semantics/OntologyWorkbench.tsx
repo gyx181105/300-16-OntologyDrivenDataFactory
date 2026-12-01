@@ -6,6 +6,10 @@ import {
   buildOntologyViewModel,
   fieldIdsForSelection,
 } from "@/components/ontology-draft-view"
+import {
+  OntologyFieldMapping,
+  type MappingRow,
+} from "@/components/ontology-field-mapping"
 
 type Review = "pending" | "confirmed" | "rejected"
 export type EditableDraft = {
@@ -35,7 +39,9 @@ type Props = {
   reviews?: Record<string, Review>
   businessNames?: Record<string, string>
   busy: boolean
+  promoteBusy?: boolean
   onSave: (value: EditPayload) => void
+  onPromote?: (value: EditPayload) => void
   onDirtyChange?: (dirty: boolean) => void
 }
 
@@ -47,7 +53,9 @@ export function OntologyWorkbench({
   reviews,
   businessNames,
   busy,
+  promoteBusy = false,
   onSave,
+  onPromote,
   onDirtyChange,
 }: Props) {
   const [value, setValue] = useState<EditPayload>(() => ({
@@ -73,9 +81,7 @@ export function OntologyWorkbench({
     window.addEventListener("beforeunload",warn)
     return ()=>window.removeEventListener("beforeunload",warn)
   },[dirty])
-  const [tab, setTab] = useState<Tab>("graph")
-  const [search, setSearch] = useState("")
-  const [filter, setFilter] = useState("all")
+  const [tab, setTab] = useState<Tab>("fields")
   const [error, setError] = useState("")
   const [selectedConceptIds, setSelectedConceptIds] = useState<string[]>([])
 
@@ -86,6 +92,54 @@ export function OntologyWorkbench({
     () => fieldIdsForSelection(model, selectedSet),
     [model, selectedSet],
   )
+
+  const mappingRows: MappingRow[] = useMemo(
+    () =>
+      fields.map((f) => {
+        const m = d.mappings.find((x) => x.field_id === f.field_id)
+        return {
+          field_id: f.field_id,
+          name: f.name,
+          physical_type: f.physical_type,
+          examples: f.examples,
+          business_name: value.business_names[f.field_id] ?? "",
+          concept_id: m?.concept_id ?? null,
+          description: m?.description ?? "",
+          status: value.reviews[f.field_id] ?? "pending",
+        }
+      }),
+    [fields, d.mappings, value.business_names, value.reviews],
+  )
+
+  const mappingConcepts = useMemo(
+    () => d.concepts.map((c) => ({ id: c.concept_id, label: c.label })),
+    [d.concepts],
+  )
+
+  const applyMappingRows = (rows: MappingRow[]) => {
+    setValue((v) => {
+      const byId = new Map(rows.map((r) => [r.field_id, r]))
+      const business_names = { ...v.business_names }
+      const reviews = { ...v.reviews }
+      const mappingById = new Map(v.draft.mappings.map((m) => [m.field_id, { ...m }]))
+      for (const [id, row] of byId) {
+        business_names[id] = row.business_name
+        reviews[id] = row.status
+        mappingById.set(id, {
+          field_id: id,
+          concept_id: row.concept_id,
+          description: row.description,
+          business_name: row.business_name,
+        })
+      }
+      return {
+        ...v,
+        business_names,
+        reviews,
+        draft: { ...v.draft, mappings: [...mappingById.values()] },
+      }
+    })
+  }
 
   // 只重新审核受概念、关系或规则变更影响的字段。
   const changeDraft = (next: EditableDraft) =>
@@ -104,34 +158,6 @@ export function OntologyWorkbench({
       for (const m of next.mappings) if (m.concept_id && affected.has(m.concept_id)) reviews[m.field_id] = "pending"
       return {...v, draft: next, reviews}
     })
-  const updateField = (
-    id: string,
-    patch: Partial<EditableDraft["mappings"][number]>,
-    name?: string,
-  ) =>
-    setValue((v) => ({
-      ...v,
-      draft: {
-        ...v.draft,
-        mappings: v.draft.mappings.map((m) =>
-          m.field_id === id ? { ...m, ...patch, ...(name === undefined ? {} : {business_name:name}) } : m,
-        ),
-      },
-      business_names:
-        name === undefined ? v.business_names : { ...v.business_names, [id]: name },
-      reviews: { ...v.reviews, [id]: "pending" },
-    }))
-  const valid = (id: string) =>
-    !!value.business_names[id]?.trim() &&
-    d.mappings.some((m) => m.field_id === id && m.concept_id && m.description.trim())
-  const visible = fields.filter(
-    (f) =>
-      (!selectedFieldIds || selectedFieldIds.has(f.field_id)) &&
-      (filter === "all" || value.reviews[f.field_id] === filter) &&
-      (f.name + " " + value.business_names[f.field_id])
-        .toLowerCase()
-        .includes(search.toLowerCase()),
-  )
   const conceptOptions = (
     <>
       {d.concepts.map((c) => (
@@ -141,10 +167,17 @@ export function OntologyWorkbench({
       ))}
     </>
   )
-  const review = (id: string, status: Review) =>
-    setValue((v) => ({ ...v, reviews: { ...v.reviews, [id]: status } }))
   const confirmed = Object.values(value.reviews).filter((s) => s === "confirmed").length
   const rejected = Object.values(value.reviews).filter((s) => s === "rejected").length
+  const promotable = fields.filter((f) => {
+    if (value.reviews[f.field_id] !== "confirmed") return false
+    const m = d.mappings.find((x) => x.field_id === f.field_id)
+    return !!(
+      value.business_names[f.field_id]?.trim() &&
+      m?.concept_id &&
+      m.description.trim()
+    )
+  }).length
 
   const selectConcepts = (ids: string[], next?: Tab) => {
     setSelectedConceptIds(ids)
@@ -174,9 +207,27 @@ export function OntologyWorkbench({
           <span>·</span>
           <span>关系 {d.relations.length}</span>
         </div>
-        <Button disabled={busy} onClick={() => onSave(value)}>
-          {busy ? "保存中…" : dirty ? "保存编辑与审核（未保存）" : "保存编辑与审核"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={busy || promoteBusy} onClick={() => onSave(value)}>
+            {busy ? "保存中…" : dirty ? "保存编辑与审核（未保存）" : "保存编辑与审核"}
+          </Button>
+          {onPromote && (
+            <Button
+              variant="outline"
+              disabled={busy || promoteBusy || promotable < 1}
+              title={
+                promotable < 1
+                  ? "请先确认至少一个语义完整的字段映射"
+                  : dirty
+                    ? "将先保存当前编辑，再晋升到治理"
+                    : "写入审核记录并进入 GIR"
+              }
+              onClick={() => onPromote(value)}
+            >
+              {promoteBusy ? "晋升中…" : `确认并进入治理 (${promotable})`}
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -206,7 +257,7 @@ export function OntologyWorkbench({
         </p>
       )}
 
-      <fieldset disabled={busy} className="min-w-0 space-y-3">
+      <div className={"min-w-0 space-y-3" + (busy ? " opacity-80" : "")}>
         {tab === "graph" && (
           <DraftGraph
             model={model}
@@ -222,137 +273,15 @@ export function OntologyWorkbench({
           />
         )}
         {tab === "fields" && (
-          <>
-            <div className="flex flex-wrap gap-2">
-              <input
-                className="rounded border bg-background p-2 text-sm"
-                placeholder="搜索字段或业务名称"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              <select
-                className="rounded border bg-background p-2 text-sm"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              >
-                <option value="all">全部</option>
-                <option value="pending">待审核</option>
-                <option value="confirmed">已确认</option>
-                <option value="rejected">已拒绝</option>
-              </select>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (
-                    window.confirm("确认当前筛选中语义完整的待审核字段？")
-                  ) {
-                    setValue((v) => ({
-                      ...v,
-                      reviews: {
-                        ...v.reviews,
-                        ...Object.fromEntries(
-                          visible
-                            .filter(
-                              (f) =>
-                                valid(f.field_id) &&
-                                v.reviews[f.field_id] === "pending",
-                            )
-                            .map((f) => [f.field_id, "confirmed" as Review]),
-                        ),
-                      },
-                    }))
-                  }
-                }}
-              >
-                批量确认待审核
-              </Button>
-            </div>
-            <div className="max-h-[650px] space-y-2 overflow-auto">
-              {visible
-                .map((f) => {
-                  const m = d.mappings.find((x) => x.field_id === f.field_id)
-                  return (
-                    <div key={f.field_id} className="space-y-2 rounded border p-3">
-                      <div className="flex justify-between text-sm">
-                        <strong>
-                          {f.name} · {f.physical_type}
-                        </strong>
-                        <span>
-                          {
-                            {
-                              pending: "待审核",
-                              confirmed: "已确认",
-                              rejected: "已拒绝",
-                            }[value.reviews[f.field_id] ?? "pending"]
-                          }
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {f.examples?.map(String).join(" · ")}
-                      </p>
-                      <div className="grid gap-2 md:grid-cols-2">
-                        <label className="text-xs">
-                          业务名称
-                          <input
-                            className={control}
-                            value={value.business_names[f.field_id] ?? ""}
-                            onChange={(e) => updateField(f.field_id, {}, e.target.value)}
-                          />
-                        </label>
-                        <label className="text-xs">
-                          所属概念
-                          <select
-                            className={control}
-                            value={m?.concept_id ?? ""}
-                            onChange={(e) =>
-                              updateField(f.field_id, {
-                                concept_id: e.target.value || null,
-                              })
-                            }
-                          >
-                            <option value="">未确定</option>
-                            {conceptOptions}
-                          </select>
-                        </label>
-                      </div>
-                      <label className="block text-xs">
-                        语义定义
-                        <textarea
-                          className={control}
-                          value={m?.description ?? ""}
-                          onChange={(e) =>
-                            updateField(f.field_id, { description: e.target.value })
-                          }
-                        />
-                      </label>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          disabled={!valid(f.field_id) || busy}
-                          onClick={() => review(f.field_id, "confirmed")}
-                        >
-                          确认
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => review(f.field_id, "rejected")}
-                        >
-                          拒绝
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => review(f.field_id, "pending")}
-                        >
-                          待审核
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                })}
-            </div>
-          </>
+          <OntologyFieldMapping
+            className="ofd-embed"
+            rows={mappingRows}
+            value={mappingRows}
+            concepts={mappingConcepts}
+            fieldIds={selectedConceptIds.length ? selectedFieldIds : null}
+            readOnly={busy}
+            onChange={applyMappingRows}
+          />
         )}
         {tab === "concepts" && (
           <>
@@ -571,7 +500,7 @@ export function OntologyWorkbench({
             ))}
           </>
         )}
-      </fieldset>
+      </div>
     </section>
   )
 }
