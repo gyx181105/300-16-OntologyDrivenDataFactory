@@ -802,3 +802,56 @@ async def generate_table_ontology(project_id: str, dataset_id: str,
             raise HTTPException(422, "表格上下文超限、快照异常或本体结构不完整") from None
         except Exception:
             raise HTTPException(502, "模型调用失败或输出不完整，请检查模型服务及输出长度") from None
+
+
+from odge.ontology.semantic_asset import OntologyDraft, OntologyContext, SourceField, validate_draft
+
+class TableOntologyEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    updated_at: str
+    draft: OntologyDraft
+    reviews: dict[str, Literal["pending", "confirmed", "rejected"]]
+    business_names: dict[str, str] = Field(default_factory=dict)
+
+
+@router.put("/{dataset_id}/table-ontology/draft")
+async def edit_table_ontology_draft(project_id: str, dataset_id: str,
+                                    body: TableOntologyEdit, request: Request):
+    """仅保存当前审核结果，不修改原始数据，不创建本体版本。"""
+    actor = await current_user(request)
+    if actor["role"] not in ("admin", "reviewer"):
+        raise HTTPException(403, "Reviewer required")
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        content_hash = dataset.content_hash
+    root = request.app.state.settings.storage.ontology_dir
+    saved = load_table_ontology_draft(root, project_id=project_id,
+        dataset_id=dataset_id, content_hash=content_hash)
+    if saved is None:
+        raise HTTPException(404, "尚无本体草案")
+    if saved["stale"] or saved["updated_at"] != body.updated_at:
+        raise HTTPException(409, "草案已变化，请重新加载")
+    result = saved["result"]
+    try:
+        context = OntologyContext(dataset_id=dataset_id,
+            fields=tuple(SourceField.model_validate(f) for f in result["fields"]))
+        validate_draft(context, body.draft)
+        ids = {f.field_id for f in context.fields}
+        if set(body.reviews) != ids or set(body.business_names) - ids:
+            raise ValueError("Invalid review fields")
+        for mapping in body.draft.mappings:
+            if body.reviews[mapping.field_id] == "confirmed" and (
+                mapping.concept_id is None or not mapping.description.strip()
+                or not body.business_names.get(mapping.field_id, "").strip()
+            ):
+                raise ValueError("Confirmed field requires complete semantics")
+        if any(len(name) > 200 for name in body.business_names.values()):
+            raise ValueError("Business name too long")
+    except ValueError:
+        raise HTTPException(422, "字段语义不完整或存在无效概念引用") from None
+    result = {**result, "draft": body.draft.model_dump(mode="json"),
+              "reviews": body.reviews, "business_names": body.business_names,
+              "reviewed_by": actor["id"]}
+    return save_table_ontology_draft(root, project_id=project_id,
+        dataset_id=dataset_id, content_hash=content_hash,
+        sample_limit=saved["sample_limit"], result=result)
