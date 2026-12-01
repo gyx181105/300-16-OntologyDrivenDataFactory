@@ -657,3 +657,39 @@ async def algorithm_evaluation(project_id:str,dataset_id:str,request:Request):
             .order_by(SirBatchV2.created_at.desc(),SirBatchV2.id.desc()).limit(200))).all()
         from odge.evaluation.production import summarize
         return summarize(dataset.field_count,[(b.id,json.loads(b.payload)) for b in batches])
+
+
+from odge.ontology.table_context import build_context
+from odge.ontology.llm_builder import build_table_ontology
+
+class TableOntologyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sample_limit: int = Field(default=20, ge=1, le=100)
+
+
+def _generate_table_ontology(root, dataset, sample_limit):
+    table = load_snapshot(root, dataset)
+    context = build_context(dataset.id, table, sample_limit=sample_limit)
+    draft = build_table_ontology(context, dataset.name)
+    return {"dataset_id": dataset.id, "sampled_rows": len(context.sample_rows),
+            "total_rows": table.num_rows, "fields": context.fields,
+            "draft": draft, "status": "draft"}
+
+
+@router.post("/{dataset_id}/table-ontology")
+async def generate_table_ontology(project_id: str, dataset_id: str,
+                                  body: TableOntologyRequest, request: Request):
+    actor = await current_user(request)
+    if actor["role"] not in ("admin", "reviewer"):
+        raise HTTPException(403, "Reviewer required")
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        try:
+            return await run_in_threadpool(_generate_table_ontology,
+                request.app.state.settings.storage.datasets_dir, dataset, body.sample_limit)
+        except PermissionError:
+            raise HTTPException(403, "请在模型设置中启用本地语义模型，真实表格不得发送至云端") from None
+        except (ValueError, OSError):
+            raise HTTPException(422, "表格上下文超限、快照异常或本体结构不完整") from None
+        except Exception:
+            raise HTTPException(502, "模型调用失败或输出不完整，请检查模型服务及输出长度") from None
