@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 
 type Draft = {
   concepts: {concept_id:string;label:string;description:string}[]
-  mappings: {field_id:string;concept_id:string|null;description:string}[]
+  mappings: {field_id:string;concept_id:string|null;business_name?:string;description:string}[]
   relations: {subject:string;predicate:string;object:string}[]
   rules: {concept_id:string;description:string}[]
 }
@@ -74,6 +74,7 @@ function formatUpdatedAt(value: string | null | undefined) {
 
 export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datasetId:string}) {
   const queryClient = useQueryClient()
+  const [dirty,setDirty]=useState(false)
   const [limit,setLimit]=useState(3)
   const [jobId,setJobId]=useState<string|null>(null)
   const [startedAt,setStartedAt]=useState<number|null>(null)
@@ -83,6 +84,8 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
 
   const draftQuery=useQuery({
     queryKey:["table-ontology-draft",projectId,datasetId],
+    refetchOnWindowFocus:false,
+    refetchOnReconnect:false,
     queryFn:async()=>{
       try {
         return (await apiClient.get<SavedDraft>(
@@ -129,7 +132,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
     mutationFn:async(value:EditPayload)=>(await apiClient.put<SavedDraft>(
       "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/table-ontology/draft",
       {...value,updated_at:savedDraft?.updated_at})).data,
-    onSuccess:(saved)=>{queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved);setJobId(null)}
+    onSuccess:(saved)=>{queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved);setJobId(null);setDirty(false)}
   })
   const fromSaved=!jobResult&&!!savedDraft?.result
   const stages=job?.stages?.length?job.stages:FALLBACK_STAGES
@@ -157,6 +160,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
     : startedAt && busy ? (now-startedAt)/1000 : 0
 
   const regenerate=()=>{
+    if(dirty&&!window.confirm("存在未保存编辑，确定放弃？")) return
     if(hasDraft&&!window.confirm("重新生成将覆盖当前草案和审核结果，确定继续？")) return
     start.reset()
     save.reset()
@@ -261,14 +265,15 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
     {result&&!busy&&<>
       {save.isError&&<p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
       {save.isSuccess&&<p role="status" className="text-sm text-muted-foreground">编辑与审核已保存</p>}
-      {savedDraft&&!savedDraft.stale&&!draftQuery.isFetching?(
+      {savedDraft&&!savedDraft.stale?(
         <OntologyWorkbench
-          key={savedDraft.updated_at??datasetId}
+          key={`${projectId}:${datasetId}:${jobResult?jobId:"saved"}` }
           draft={savedDraft.result.draft}
           fields={savedDraft.result.fields}
           reviews={savedDraft.result.reviews}
           businessNames={savedDraft.result.business_names}
           busy={save.isPending}
+          onDirtyChange={setDirty}
           onSave={value=>save.mutate(value)}
         />
       ):result?(
