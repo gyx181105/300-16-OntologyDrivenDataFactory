@@ -86,6 +86,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
     queryKey:["table-ontology-draft",projectId,datasetId],
     refetchOnWindowFocus:false,
     refetchOnReconnect:false,
+    staleTime:Infinity,
     queryFn:async()=>{
       try {
         return (await apiClient.get<SavedDraft>(
@@ -267,7 +268,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
       {save.isSuccess&&<p role="status" className="text-sm text-muted-foreground">编辑与审核已保存</p>}
       {savedDraft&&!savedDraft.stale?(
         <OntologyWorkbench
-          key={`${projectId}:${datasetId}:${jobResult?jobId:"saved"}` }
+          key={`${projectId}:${datasetId}`}
           draft={savedDraft.result.draft}
           fields={savedDraft.result.fields}
           reviews={savedDraft.result.reviews}
