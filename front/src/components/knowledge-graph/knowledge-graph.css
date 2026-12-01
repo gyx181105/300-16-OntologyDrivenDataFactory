@@ -1,0 +1,393 @@
+/* 对齐 KEE Graph：紧凑 ToolTower + 右侧实体停靠面板；无时间轴。 */
+
+.kg {
+  --u-ground: #0a0a0a;
+  --u-text: #ededed;
+  --u-text-2: #a8a8a8;
+  --u-line: rgba(255, 255, 255, 0.08);
+  --u-line-strong: rgba(255, 255, 255, 0.14);
+  --u-surface: rgba(255, 255, 255, 0.025);
+  --u-surface-2: rgba(255, 255, 255, 0.045);
+  --u-surface-3: rgba(255, 255, 255, 0.08);
+  --u-surface-strong: rgba(10, 10, 10, 0.86);
+  --u-surface-strong-hover: rgba(10, 10, 10, 0.94);
+  --u-fast: 120ms;
+  --u-base: 170ms;
+  --u-lift-strong: 0 12px 40px rgba(0, 0, 0, 0.55);
+  --radius: 0.625rem;
+  --radius-panel: calc(var(--radius) * 1.4);
+  --radius-overlay: var(--radius);
+  --text-fine: 12px;
+  --text-fine--line-height: 16px;
+  --text-small: 13px;
+  --text-small--line-height: 20px;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--u-ground);
+  color: var(--u-text);
+  font-family: var(--font-geist-sans), "Geist", "Inter", "Noto Sans SC", sans-serif;
+  overflow: hidden;
+}
+
+.kg-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.kg-canvas canvas,
+.kg-canvas .kg-sigma {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.kg-tools {
+  position: absolute;
+  left: 12px;
+  bottom: 16px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+/* 与 KEE .glass-strong + .u-tower 同构 */
+.kg .u-tower {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--u-surface-strong);
+  border: 1px solid var(--u-line);
+  backdrop-filter: blur(16px) saturate(0.3);
+  -webkit-backdrop-filter: blur(16px) saturate(0.3);
+  box-shadow: var(--u-lift-strong);
+  pointer-events: auto;
+}
+
+.kg .u-tower:hover {
+  background: var(--u-surface-strong-hover);
+}
+
+/* KEE .u-tool：仅 padding 0.5rem，不设 min-width —— 方块约 31×31 */
+.kg .u-tool {
+  display: flex;
+  align-items: center;
+  padding: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--u-text-2);
+  cursor: pointer;
+  transition:
+    color var(--u-fast),
+    background-color var(--u-fast);
+}
+
+.kg .u-tool:hover:not(:disabled) {
+  color: var(--u-text);
+  background: var(--u-surface-2);
+}
+
+.kg .u-tool.is-on {
+  color: var(--u-text);
+  background: var(--u-surface-3);
+}
+
+.kg .u-tower-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  font-size: var(--text-fine);
+  line-height: 1;
+  margin-left: 0;
+  transition:
+    max-width 220ms ease,
+    margin-left 220ms ease,
+    opacity 160ms ease;
+}
+
+.kg .u-tower:hover .u-tower-label,
+.kg .u-tower:focus-within .u-tower-label {
+  max-width: 9rem;
+  margin-left: 0.5rem;
+  opacity: 1;
+}
+
+.kg .u-tool-divider {
+  margin: 0 0.5rem;
+  height: 1px;
+  background: var(--u-line-strong);
+}
+
+/* —— 实体侧栏（对齐 KEE EntityPanel 停靠） —— */
+.kg-panel {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  bottom: 80px;
+  z-index: 40;
+  width: 24rem;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-overlay);
+  background: var(--u-surface-strong);
+  border: 1px solid var(--u-line);
+  backdrop-filter: blur(16px) saturate(0.3);
+  -webkit-backdrop-filter: blur(16px) saturate(0.3);
+  box-shadow: var(--u-lift-strong);
+  overflow: hidden;
+  animation: kg-dock-in var(--u-base) ease-out;
+}
+
+.kg-panel.is-out {
+  animation: kg-dock-out var(--u-base) ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes kg-dock-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes kg-dock-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+.kg-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px;
+  border-bottom: 1px solid var(--u-line);
+}
+
+.kg-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-title);
+  line-height: var(--text-title--line-height);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--u-text);
+}
+
+.kg-panel-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.kg-panel-meta {
+  margin-top: 4px;
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  color: var(--u-text-2);
+}
+
+.kg-panel-close {
+  margin-top: 2px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--u-text-2);
+  cursor: pointer;
+}
+
+.kg-panel-close:hover {
+  color: var(--u-text);
+  background: var(--u-surface-2);
+}
+
+.kg-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 12px 16px 0;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--u-surface);
+  border: 1px solid var(--u-line);
+}
+
+.kg-tab {
+  flex: 1;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--u-text-2);
+  font-size: var(--text-fine);
+  cursor: pointer;
+}
+
+.kg-tab.is-on {
+  background: var(--u-surface-3);
+  color: var(--u-text);
+}
+
+.kg-panel-body {
+  flex: 1;
+  overflow: auto;
+  padding: 8px;
+}
+
+.kg-section {
+  margin-bottom: 12px;
+}
+
+.kg-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 4px;
+  font-size: var(--text-small);
+  font-weight: 500;
+  color: var(--u-text-2);
+}
+
+.kg-section-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-fine);
+  color: var(--u-text-2);
+}
+
+.kg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--u-text);
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+}
+
+.kg-row:hover {
+  background: var(--u-surface-2);
+}
+
+.kg-row-arrow {
+  width: 16px;
+  flex-shrink: 0;
+  color: var(--u-text-2);
+  display: grid;
+  place-items: center;
+  padding-top: 2px;
+}
+
+.kg-row-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.kg-row-pred {
+  color: var(--u-text-2);
+}
+
+.kg-row-obj {
+  color: var(--u-text);
+}
+
+.kg-row-meta {
+  margin-top: 2px;
+  font-size: var(--text-fine);
+  color: var(--u-text-2);
+}
+
+.kg-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  font-size: var(--text-small);
+  color: var(--u-text);
+}
+
+.kg-name-row:hover {
+  background: var(--u-surface-2);
+}
+
+.kg-name-src {
+  margin-left: auto;
+  font-size: var(--text-fine);
+  color: var(--u-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.kg-empty {
+  padding: 8px;
+  font-size: var(--text-body);
+  color: var(--u-text-2);
+}
+
+.kg-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.kg-overlay-card {
+  max-width: 22rem;
+  text-align: center;
+  color: var(--u-text-2);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  padding-bottom: 40px;
+}
+
+.kg-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid var(--u-line);
+  border-top-color: var(--u-text);
+  animation: kg-spin 0.8s linear infinite;
+}
+
+@keyframes kg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

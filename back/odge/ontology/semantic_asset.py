@@ -10,6 +10,7 @@ class SourceField(Contract):
     field_id: str = Field(min_length=1)
     name: str = Field(min_length=1)
     physical_type: str
+    examples: tuple[str | int | float | bool, ...] = ()
 
 
 class DocumentExcerpt(Contract):
@@ -21,6 +22,7 @@ class OntologyContext(Contract):
     """仅由调用方提供经过授权的数据内容和资料片段。"""
     dataset_id: str = Field(min_length=1)
     fields: tuple[SourceField, ...] = Field(min_length=1)
+    # 少量完整行，仅辅助跨字段关系；字段语义以 examples 为准。
     sample_rows: tuple[dict[str, str | int | float | bool | None], ...] = ()
     documents: tuple[DocumentExcerpt, ...] = ()
 

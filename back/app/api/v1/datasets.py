@@ -1,4 +1,6 @@
+import asyncio
 import csv
+from types import SimpleNamespace
 from fastapi import APIRouter, Request, HTTPException, UploadFile, File, Form
 from app.repositories.project import get_project
 from app.repositories.dataset import list_datasets
@@ -661,19 +663,117 @@ async def algorithm_evaluation(project_id:str,dataset_id:str,request:Request):
 
 from odge.ontology.table_context import build_context
 from odge.ontology.llm_builder import build_table_ontology
+from app.services.table_ontology_drafts import (
+    load_table_ontology_draft,
+    save_table_ontology_draft,
+)
+from app.services.table_ontology_jobs import (
+    create_job, get_job, run_table_ontology_job,
+)
 
 class TableOntologyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    sample_limit: int = Field(default=20, ge=1, le=100)
+    # 仅控制少量整行 relation_samples；字段语义 examples 由服务端按列抽取。
+    sample_limit: int = Field(default=3, ge=1, le=20)
 
 
-def _generate_table_ontology(root, dataset, sample_limit):
+def _serialize_sync_result(dataset, table, context, draft):
+    return {
+        "dataset_id": dataset.id,
+        "sampled_rows": len(context.sample_rows),
+        "total_rows": table.num_rows,
+        "fields": [item.model_dump(mode="json") for item in context.fields],
+        "draft": draft.model_dump(mode="json"),
+        "status": "draft",
+    }
+
+
+def _generate_table_ontology(root, ontology_root, project_id, dataset, sample_limit):
     table = load_snapshot(root, dataset)
     context = build_context(dataset.id, table, sample_limit=sample_limit)
     draft = build_table_ontology(context, dataset.name)
-    return {"dataset_id": dataset.id, "sampled_rows": len(context.sample_rows),
-            "total_rows": table.num_rows, "fields": context.fields,
-            "draft": draft, "status": "draft"}
+    result = _serialize_sync_result(dataset, table, context, draft)
+    save_table_ontology_draft(
+        ontology_root,
+        project_id=project_id,
+        dataset_id=dataset.id,
+        content_hash=str(getattr(dataset, "content_hash", "") or ""),
+        sample_limit=sample_limit,
+        result=result,
+    )
+    return result
+
+
+def _dataset_snapshot(dataset):
+    return SimpleNamespace(
+        id=dataset.id,
+        name=dataset.name,
+        snapshot_uri=dataset.snapshot_uri,
+        content_hash=dataset.content_hash,
+    )
+
+
+@router.post("/{dataset_id}/table-ontology/jobs", status_code=202)
+async def start_table_ontology_job(project_id: str, dataset_id: str,
+                                   body: TableOntologyRequest, request: Request):
+    """启动可轮询的整表本体生成任务，避免长请求被开发代理掐断。"""
+    actor = await current_user(request)
+    if actor["role"] not in ("admin", "reviewer"):
+        raise HTTPException(403, "Reviewer required")
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        snapshot = _dataset_snapshot(dataset)
+        root = request.app.state.settings.storage.datasets_dir
+        ontology_root = request.app.state.settings.storage.ontology_dir
+    job = create_job(project_id, dataset_id, body.sample_limit)
+
+    async def _runner():
+        await run_in_threadpool(
+            run_table_ontology_job,
+            job.id,
+            root,
+            snapshot,
+            body.sample_limit,
+            project_id=project_id,
+            ontology_root=ontology_root,
+        )
+
+    asyncio.create_task(_runner())
+    return job.public_dict()
+
+
+@router.get("/{dataset_id}/table-ontology/jobs/{job_id}")
+async def poll_table_ontology_job(project_id: str, dataset_id: str,
+                                  job_id: str, request: Request):
+    actor = await current_user(request)
+    if actor["role"] not in ("admin", "reviewer"):
+        raise HTTPException(403, "Reviewer required")
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session, project_id, dataset_id)
+    job = get_job(job_id)
+    if job is None or job.project_id != project_id or job.dataset_id != dataset_id:
+        raise HTTPException(404, "生成任务不存在或已过期")
+    return job.public_dict()
+
+
+@router.get("/{dataset_id}/table-ontology/draft")
+async def get_table_ontology_draft(project_id: str, dataset_id: str, request: Request):
+    """读取该数据集最近一次整表本体草案（离开页面后可恢复）。"""
+    actor = await current_user(request)
+    if actor["role"] not in ("admin", "reviewer"):
+        raise HTTPException(403, "Reviewer required")
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        content_hash = dataset.content_hash
+    draft = load_table_ontology_draft(
+        request.app.state.settings.storage.ontology_dir,
+        project_id=project_id,
+        dataset_id=dataset_id,
+        content_hash=content_hash,
+    )
+    if draft is None:
+        raise HTTPException(404, "尚无已保存的本体草案")
+    return draft
 
 
 @router.post("/{dataset_id}/table-ontology")
@@ -685,10 +785,19 @@ async def generate_table_ontology(project_id: str, dataset_id: str,
     async with request.app.state.database.session() as session:
         dataset = await scoped_dataset(session, project_id, dataset_id)
         try:
-            return await run_in_threadpool(_generate_table_ontology,
-                request.app.state.settings.storage.datasets_dir, dataset, body.sample_limit)
-        except PermissionError:
-            raise HTTPException(403, "请在模型设置中启用本地语义模型，真实表格不得发送至云端") from None
+            return await run_in_threadpool(
+                _generate_table_ontology,
+                request.app.state.settings.storage.datasets_dir,
+                request.app.state.settings.storage.ontology_dir,
+                project_id,
+                dataset,
+                body.sample_limit,
+            )
+        except PermissionError as exc:
+            detail = str(exc)
+            if "External API" in detail:
+                raise HTTPException(403, "请在模型设置中启用外部 API，或改用本地语义模型") from None
+            raise HTTPException(403, detail or "当前模型配置不允许执行此任务") from None
         except (ValueError, OSError):
             raise HTTPException(422, "表格上下文超限、快照异常或本体结构不完整") from None
         except Exception:

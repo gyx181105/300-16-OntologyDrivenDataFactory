@@ -251,7 +251,10 @@ async def probe_system_model(
     request: Request,
     slot: str,
 ) -> dict[str, Any]:
-    """探测指定模型槽位是否可连通。"""
+    """探测指定模型槽位是否可连通。
+
+    可选 JSON body：provider / model / base_url，用于测试页面草稿而非仅已保存配置。
+    """
 
     from fastapi import HTTPException
     from fastapi.concurrency import run_in_threadpool
@@ -260,10 +263,23 @@ async def probe_system_model(
         probe_model_slot,
     )
 
+    override: dict[str, Any] | None = None
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if isinstance(body, dict):
+        override = {
+            key: body[key]
+            for key in ("provider", "model", "base_url", "api_key")
+            if key in body
+        } or None
+
     try:
         result = await run_in_threadpool(
             probe_model_slot,
             slot,
+            override,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

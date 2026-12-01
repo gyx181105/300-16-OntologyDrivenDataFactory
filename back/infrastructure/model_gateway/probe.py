@@ -17,6 +17,7 @@ from .configuration import (
     load_models_config,
 )
 from .endpoints import (
+    CLOUD_PROVIDERS,
     LOCAL_HTTP_PROVIDERS,
     LOCAL_PROCESS_PROVIDERS,
     OPENAI_COMPAT_PROVIDERS,
@@ -43,25 +44,73 @@ ALLOWED_SLOTS: frozenset[str] = frozenset(
 )
 
 
-def probe_model_slot(slot: str) -> dict[str, Any]:
+def _apply_override(
+    config: ModelConfig,
+    override: dict[str, Any] | None,
+) -> tuple[ModelConfig, str | None]:
+    """合并页面草稿；云厂商 / local 必须清掉遗留 base_url。
+
+    返回 (配置, 可选草稿 API Key)。
+    """
+    if not override:
+        return config, None
+    data = config.model_dump(mode="json")
+    draft_key: str | None = None
+    for key in ("provider", "model", "base_url", "api_key"):
+        if key not in override:
+            continue
+        value = override[key]
+        if key == "api_key":
+            if isinstance(value, str) and value.strip():
+                draft_key = value.strip()
+            continue
+        if key == "base_url":
+            if value is None or (isinstance(value, str) and not value.strip()):
+                data["base_url"] = None
+            else:
+                data["base_url"] = str(value).strip()
+            continue
+        if isinstance(value, str):
+            data[key] = value.strip()
+        else:
+            data[key] = value
+
+    provider = data.get("provider")
+    if provider in CLOUD_PROVIDERS or provider in LOCAL_PROCESS_PROVIDERS:
+        data["base_url"] = None
+    return ModelConfig.model_validate(data), draft_key
+
+
+def probe_model_slot(
+    slot: str,
+    override: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     if slot not in ALLOWED_SLOTS:
         raise ValueError(f"Unsupported model slot: {slot}")
 
     config = load_models_config()
-    model_config: ModelConfig = getattr(config, slot)
     started = time.perf_counter()
+    provider = getattr(config, slot).provider
+    model = getattr(config, slot).model
 
     try:
-        detail = _probe_config(slot, model_config)
+        model_config, draft_key = _apply_override(
+            getattr(config, slot),
+            override,
+        )
+        provider = model_config.provider
+        model = model_config.model
+        detail = _probe_config(
+            slot,
+            model_config,
+            api_key_override=draft_key,
+        )
         ok = True
         message = detail
         error = None
     except httpx.ConnectError:
         ok = False
-        message = (
-            f"Cannot reach {model_config.provider} "
-            f"({model_config.model})"
-        )
+        message = f"Cannot reach {provider} ({model})"
         error = "ConnectError"
     except Exception as exc:
         ok = False
@@ -70,8 +119,8 @@ def probe_model_slot(slot: str) -> dict[str, Any]:
 
     return {
         "slot": slot,
-        "provider": model_config.provider,
-        "model": model_config.model,
+        "provider": provider,
+        "model": model,
         "ok": ok,
         "latency_ms": round(
             (time.perf_counter() - started) * 1000,
@@ -85,6 +134,8 @@ def probe_model_slot(slot: str) -> dict[str, Any]:
 def _probe_config(
     slot: str,
     config: ModelConfig,
+    *,
+    api_key_override: str | None = None,
 ) -> str:
     if config.provider in LOCAL_PROCESS_PROVIDERS:
         return _probe_local(slot, config)
@@ -96,7 +147,11 @@ def _probe_config(
         return _probe_ollama_embed(config)
 
     if config.provider in OPENAI_COMPAT_PROVIDERS:
-        return _probe_openai_compat(config, slot=slot)
+        return _probe_openai_compat(
+            config,
+            slot=slot,
+            api_key_override=api_key_override,
+        )
 
     raise ValueError(
         f"Unsupported provider for probe: {config.provider}"
@@ -166,12 +221,53 @@ def _probe_local(slot: str, config: ModelConfig) -> str:
     )
 
 
+def _listed_model_ids(payload: Any) -> list[str]:
+    rows = []
+    if isinstance(payload, dict):
+        rows = payload.get("data") or payload.get("models") or []
+    elif isinstance(payload, list):
+        rows = payload
+    ids: list[str] = []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        for key in ("id", "name", "model"):
+            value = item.get(key)
+            if isinstance(value, str) and value.strip():
+                ids.append(value.strip())
+                break
+    return ids
+
+
+def _match_served_model(configured: str, available: list[str]) -> str | None:
+    """精确匹配，或允许量化后缀 / GGUF 派生名；不允许 8B 误匹配 3B。"""
+    wanted = configured.strip()
+    if not wanted:
+        return None
+    if wanted in available:
+        return wanted
+    wanted_base = wanted.split(":", 1)[0]
+    for item in available:
+        item_base = item.split(":", 1)[0]
+        if item_base == wanted_base:
+            return item
+        if item_base.startswith(wanted_base) and len(item_base) > len(wanted_base):
+            boundary = item_base[len(wanted_base)]
+            if boundary in "-_/":
+                return item
+    return None
+
+
 def _probe_openai_compat(
     config: ModelConfig,
     *,
     slot: str,
+    api_key_override: str | None = None,
 ) -> str:
-    api_key = config.get_api_key(slot=slot).get_secret_value()
+    if api_key_override:
+        api_key = api_key_override
+    else:
+        api_key = config.get_api_key(slot=slot).get_secret_value()
     base = normalize_openai_base_url(
         config.provider,
         config.base_url,
@@ -187,11 +283,24 @@ def _probe_openai_compat(
     ) as client:
         listed = client.get(f"{base}/models")
         if listed.status_code < 400:
-            return (
-                f"{config.provider} reachable · "
-                f"/models ok · target {config.model}"
-            )
+            available = _listed_model_ids(listed.json())
+            matched = _match_served_model(config.model, available)
+            if matched is not None:
+                return (
+                    f"{config.provider} reachable · "
+                    f"model ok · requested {config.model} · served {matched}"
+                )
+            # 本机服务常会静默替换错误模型名，必须在此拦截。
+            # 云厂商 /models 可能不含别名（如 deepseek-chat），改走真实调用校验。
+            if config.provider in LOCAL_HTTP_PROVIDERS:
+                preview = ", ".join(available[:8]) or "(empty)"
+                raise RuntimeError(
+                    f"{config.provider} reachable, but model "
+                    f"'{config.model}' was not found in /models. "
+                    f"Available: {preview}"
+                )
 
+        # 无 /models、或云厂商列表未命中：用配置的 model 做真实探测。
         if slot == "embedding":
             embed = client.post(
                 f"{base}/embeddings",

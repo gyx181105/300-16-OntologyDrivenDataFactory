@@ -34,12 +34,23 @@ export type ModelProbeResult = {
   error: string | null
 }
 
-export async function probeSystemModel(slot: string, signal?: AbortSignal) {
+export async function probeSystemModel(
+  slot: string,
+  draft?: { provider: string; model: string; base_url?: string; api_key?: string },
+  signal?: AbortSignal,
+) {
   return unwrap(
     (
       await apiClient.post<ApiEnvelope<ModelProbeResult>>(
         `/system/models/${encodeURIComponent(slot)}/probe`,
-        {},
+        draft
+          ? {
+              provider: draft.provider,
+              model: draft.model,
+              base_url: draft.base_url?.trim() ? draft.base_url.trim() : null,
+              ...(draft.api_key?.trim() ? { api_key: draft.api_key.trim() } : {}),
+            }
+          : {},
         { signal, timeout: 60_000 }
       )
     ).data

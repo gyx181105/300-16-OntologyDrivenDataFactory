@@ -1,46 +1,231 @@
-import { useState } from "react"
-import { useMutation } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { apiClient } from "@/api/client"
 import { Button } from "@/components/ui/button"
+import { OntologyDraftView } from "@/components/ontology-draft-view"
+
+type Draft = {
+  concepts: {concept_id:string;label:string;description:string}[]
+  mappings: {field_id:string;concept_id:string|null;description:string}[]
+  relations: {subject:string;predicate:string;object:string}[]
+  rules: {concept_id:string;description:string}[]
+}
 
 type Result = {
   sampled_rows: number
   total_rows: number
-  fields: {field_id:string;name:string;physical_type:string}[]
-  draft: {
-    concepts: {concept_id:string;label:string;description:string}[]
-    mappings: {field_id:string;concept_id:string|null;description:string}[]
-    relations: {subject:string;predicate:string;object:string}[]
-    rules: {concept_id:string;description:string}[]
-  }
+  fields: {field_id:string;name:string;physical_type:string;examples?:(string|number|boolean)[]}[]
+  draft: Draft
+  status: string
+}
+
+type SavedDraft = {
+  project_id: string
+  dataset_id: string
+  content_hash: string | null
+  sample_limit: number | null
+  created_at: string | null
+  updated_at: string | null
+  status: string
+  stale: boolean
+  result: Result
+}
+
+type Stage = {id:string;label:string}
+
+type Job = {
+  job_id: string
+  status: "queued" | "running" | "succeeded" | "failed"
+  stage: string
+  stage_index: number
+  stage_count: number
+  message: string
+  detail: string
+  error: string | null
+  result: Result | null
+  stages: Stage[]
+  elapsed_seconds: number
+  sample_limit: number
+}
+
+const FALLBACK_STAGES: Stage[] = [
+  {id:"load_snapshot",label:"读取本地数据快照"},
+  {id:"sample_context",label:"按字段抽取代表值"},
+  {id:"call_model",label:"调用语义模型生成本体"},
+  {id:"validate_draft",label:"校验结构并组装草案"},
+  {id:"done",label:"生成完成"},
+]
+
+function formatElapsed(seconds: number) {
+  if (seconds < 60) return `${seconds.toFixed(1)} 秒`
+  const mins = Math.floor(seconds / 60)
+  const rest = seconds - mins * 60
+  return `${mins} 分 ${rest.toFixed(0)} 秒`
+}
+
+function formatUpdatedAt(value: string | null | undefined) {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString()
 }
 
 export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datasetId:string}) {
-  const [limit,setLimit]=useState(20)
-  const run=useMutation({mutationFn:async()=>(await apiClient.post<Result>(
-    "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/table-ontology",
-    {sample_limit:limit},{timeout:300000})).data})
-  const result=run.data
-  const label=(id:string|null)=>result?.draft.concepts.find(c=>c.concept_id===id)?.label??id??"未确定"
+  const queryClient = useQueryClient()
+  const [limit,setLimit]=useState(3)
+  const [jobId,setJobId]=useState<string|null>(null)
+  const [startedAt,setStartedAt]=useState<number|null>(null)
+  const [now,setNow]=useState(()=>Date.now())
+  const [progressOpen,setProgressOpen]=useState(true)
+
+  const draftQuery=useQuery({
+    queryKey:["table-ontology-draft",projectId,datasetId],
+    queryFn:async()=>{
+      try {
+        return (await apiClient.get<SavedDraft>(
+          "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/table-ontology/draft"
+        )).data
+      } catch (error: unknown) {
+        const status=(error as {response?:{status?:number}})?.response?.status
+        if (status===404) return null
+        throw error
+      }
+    },
+  })
+
+  const start=useMutation({
+    mutationFn:async()=>(await apiClient.post<Job>(
+      "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/table-ontology/jobs",
+      {sample_limit:limit})).data,
+    onSuccess:(job)=>{
+      setJobId(job.job_id)
+      setStartedAt(Date.now())
+      setProgressOpen(true)
+    },
+  })
+
+  const jobQuery=useQuery({
+    queryKey:["table-ontology-job",projectId,datasetId,jobId],
+    enabled:!!jobId,
+    refetchInterval:(query)=>{
+      const status=query.state.data?.status
+      return status==="queued"||status==="running"?800:false
+    },
+    queryFn:async()=>(await apiClient.get<Job>(
+      "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/table-ontology/jobs/"+encodeURIComponent(jobId!)
+    )).data,
+  })
+
+  const job=jobQuery.data
+  const busy=start.isPending||job?.status==="queued"||job?.status==="running"
+  const jobResult=job?.status==="succeeded"?job.result??undefined:undefined
+  const savedDraft=draftQuery.data
+  const result=jobResult??savedDraft?.result
+  const fromSaved=!jobResult&&!!savedDraft?.result
+  const stages=job?.stages?.length?job.stages:FALLBACK_STAGES
+  const activeIndex=job?job.stage_index: -1
+  const failed=job?.status==="failed"
+  const errorMessage=start.error?.message||(failed?job?.error||"生成失败":null)||(jobQuery.isError?jobQuery.error.message:null)||(draftQuery.isError?draftQuery.error.message:null)
+  const hasDraft=!!result
+
+  useEffect(()=>{
+    if(job?.status==="succeeded"){
+      void queryClient.invalidateQueries({queryKey:["table-ontology-draft",projectId,datasetId]})
+      setProgressOpen(false)
+    }
+  },[job?.status,projectId,datasetId,queryClient])
+
+  useEffect(()=>{
+    if(!busy) return
+    const timer=window.setInterval(()=>setNow(Date.now()),250)
+    return ()=>window.clearInterval(timer)
+  },[busy])
+
+  const liveElapsed=job
+    ? Math.max(job.elapsed_seconds, startedAt? (now-startedAt)/1000 : job.elapsed_seconds)
+    : startedAt && busy ? (now-startedAt)/1000 : 0
+
   return <section className="space-y-4">
     <div className="rounded-lg border p-4 space-y-3">
       <h2 className="font-semibold">整表本体生成</h2>
-      <p className="text-sm text-muted-foreground">全部字段 + 少量样本 → 本地大模型 → 本体草案。无需向量检索。</p>
+      <p className="text-sm text-muted-foreground">按字段抽取代表值 + 少量关联行 → 语义模型 → 本体草案。无需向量检索。</p>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="text-sm">抽样行数 <input type="number" min={1} max={100} value={limit} disabled={run.isPending} onChange={e=>setLimit(Number(e.target.value))} className="w-20 rounded border bg-background p-2"/></label>
-        <Button disabled={run.isPending||!Number.isInteger(limit)||limit<1||limit>100} onClick={()=>run.mutate()}>{run.isPending?"正在生成本体…":"生成本体"}</Button>
+        <label className="text-sm">关联行样本 <input type="number" min={1} max={20} value={limit} disabled={busy} onChange={e=>setLimit(Number(e.target.value))} className="w-20 rounded border bg-background p-2"/></label>
+        <Button disabled={busy||!Number.isInteger(limit)||limit<1||limit>20} onClick={()=>{start.reset();setJobId(null);start.mutate()}}>{busy?"生成中…":(hasDraft?"重新生成":"生成本体")}</Button>
       </div>
-      {run.isError&&<p role="alert" className="text-sm text-destructive">{run.error.message}</p>}
-      <p className="text-xs text-muted-foreground">当前仅支持本地语义模型。生成结果为待审核草案，尚未保存。</p>
+      {errorMessage&&<p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
+      <p className="text-xs text-muted-foreground">字段 examples 由服务端按列去重抽取；此处仅控制少量完整行，用于辅助跨字段关系。可使用本地或已启用的外部语义模型；结果为待审核草案，离开页面后会自动恢复最近一次结果。</p>
     </div>
-    {result&&!run.isPending&&!run.isError&&<>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[["抽样行数",result.sampled_rows+" / "+result.total_rows],["字段",result.fields.length],["概念",result.draft.concepts.length],["关系",result.draft.relations.length]].map(([name,value])=><div key={name} className="rounded border p-3"><div className="text-xs text-muted-foreground">{name}</div><div className="text-xl font-semibold">{value}</div></div>)}
+
+    {(busy||job)&&(
+      <div className="rounded-lg border p-4 space-y-4" aria-live="polite">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 className="font-medium">生成过程</h3>
+            <p className="text-sm text-muted-foreground">{start.isPending&&!job?"正在创建生成任务…":(job?.message||"任务排队中…")}{job?.detail?` · ${job.detail}`:""}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <div className="text-xs text-muted-foreground">已用时间</div>
+              <div className="text-lg font-semibold tabular-nums">{formatElapsed(liveElapsed)}</div>
+            </div>
+            {!busy&&job?.status==="succeeded"&&(
+              <Button variant="outline" size="sm" onClick={()=>setProgressOpen((open)=>!open)}>{progressOpen?"收起":"展开"}</Button>
+            )}
+          </div>
+        </div>
+
+        {(busy||progressOpen||failed)&&(
+          <>
+            <div className="h-2 overflow-hidden rounded bg-muted">
+              <div
+                className={"h-full transition-all "+(failed?"bg-destructive":job?.status==="succeeded"?"bg-foreground":"bg-foreground/70")}
+                style={{width: `${Math.max(6, ((failed?activeIndex:job?.status==="succeeded"?stages.length:activeIndex+1)/stages.length)*100)}%`}}
+              />
+            </div>
+
+            <ol className="space-y-2">
+              {stages.map((stage, index)=>{
+                const done=job?.status==="succeeded"||index<activeIndex
+                const current=!failed&&(job?.status==="queued"||job?.status==="running")&&index===activeIndex
+                const isFailed=failed&&index===activeIndex
+                return <li key={stage.id} className={"flex items-start gap-3 rounded border px-3 py-2 text-sm "+(current?"border-foreground bg-muted/40":isFailed?"border-destructive/50 bg-destructive/5":"")}>
+                  <span className={"mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] "+(
+                    done?"border-foreground bg-foreground text-background":
+                    current?"border-foreground":
+                    isFailed?"border-destructive text-destructive":
+                    "border-muted-foreground/40 text-muted-foreground"
+                  )}>{done?"✓":index+1}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium">{stage.label}</div>
+                    {current&&<p className="text-xs text-muted-foreground">进行中{job?.detail?` · ${job.detail}`:""}</p>}
+                    {done&&index===activeIndex&&job?.status==="succeeded"&&<p className="text-xs text-muted-foreground">已完成</p>}
+                    {isFailed&&<p className="text-xs text-destructive">{job?.error||"本阶段失败"}</p>}
+                  </div>
+                </li>
+              })}
+            </ol>
+          </>
+        )}
       </div>
-      <div className="rounded border overflow-auto"><h3 className="p-3 font-medium">字段映射</h3><table className="w-full text-sm"><thead className="bg-muted"><tr>{["原始字段","推断类型","业务概念","语义说明"].map(h=><th key={h} className="p-2 text-left">{h}</th>)}</tr></thead><tbody>{result.fields.map(f=>{const m=result.draft.mappings.find(x=>x.field_id===f.field_id);return <tr key={f.field_id} className="border-t"><td className="p-2">{f.name}</td><td className="p-2">{f.physical_type}</td><td className="p-2">{label(m?.concept_id??null)}</td><td className="p-2">{m?.description}</td></tr>})}</tbody></table></div>
-      <div className="rounded border p-4 space-y-2"><h3 className="font-medium">Class · 概念</h3>{result.draft.concepts.map(c=><div key={c.concept_id} className="border-t pt-2 text-sm"><strong>{c.label}</strong><p className="text-muted-foreground">{c.description}</p></div>)}</div>
-      <div className="rounded border p-4 space-y-2"><h3 className="font-medium">Relation · 关系</h3>{result.draft.relations.length===0&&<p className="text-sm text-muted-foreground">暂无关系</p>}{result.draft.relations.map((r,i)=><div key={i} className="border-t pt-2 text-sm">{label(r.subject)} → {r.predicate} → {label(r.object)}</div>)}</div>
-      <div className="rounded border p-4 space-y-2"><h3 className="font-medium">Rule · 规则</h3>{result.draft.rules.length===0&&<p className="text-sm text-muted-foreground">暂无有依据的规则</p>}{result.draft.rules.map((r,i)=><div key={i} className="border-t pt-2 text-sm">{label(r.concept_id)}：{r.description}</div>)}</div>
+    )}
+
+    {result&&!busy&&<>
+      <div className="rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
+        {fromSaved
+          ? <>已恢复最近一次待审核草案{formatUpdatedAt(savedDraft?.updated_at)?` · ${formatUpdatedAt(savedDraft?.updated_at)}`:""}{savedDraft?.stale?" · 数据集内容已变更，建议重新生成":""}</>
+          : <>本次生成完成，草案已保存，离开页面后可自动恢复</>}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[["关联行",result.sampled_rows+" / "+result.total_rows],["有示例字段",result.fields.filter(f=>(f.examples?.length??0)>0).length+" / "+result.fields.length],["概念",result.draft.concepts.length],["关系",result.draft.relations.length]].map(([name,value])=><div key={name} className="rounded border p-3"><div className="text-xs text-muted-foreground">{name}</div><div className="text-xl font-semibold">{value}</div></div>)}
+      </div>
+
+      <OntologyDraftView
+        key={`${projectId}:${datasetId}:${result.draft.concepts.length}:${result.fields.length}`}
+        draft={result.draft}
+        fields={result.fields}
+      />
     </>}
   </section>
 }

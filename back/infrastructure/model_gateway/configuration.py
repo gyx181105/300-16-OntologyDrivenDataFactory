@@ -101,8 +101,10 @@ class ModelConfig(BaseModel):
     )
 
     @model_validator(mode="after")
-    def _validate_provider_fields(self):
-        if self.provider in LOCAL_PROCESS_PROVIDERS:
+    def _require_api_key_env_for_remote(self):
+        # local：进程内推理，禁止 HTTP endpoint / API Key。
+        # ollama：本机 HTTP，允许 base_url（默认 11434），禁止 API Key。
+        if self.provider == "local":
             if self.api_key_env is not None:
                 raise ValueError(
                     "local provider must not set api_key_env"
@@ -110,6 +112,13 @@ class ModelConfig(BaseModel):
             if self.base_url is not None:
                 raise ValueError(
                     "local provider must not set base_url"
+                )
+            return self
+
+        if self.provider == "ollama":
+            if self.api_key_env is not None:
+                raise ValueError(
+                    "ollama provider must not set api_key_env"
                 )
             return self
 

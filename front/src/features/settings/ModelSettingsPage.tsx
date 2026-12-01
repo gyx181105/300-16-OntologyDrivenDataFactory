@@ -288,9 +288,16 @@ export function ModelSettingsPage() {
   )
 
   async function runProbe(slot: ModelSlotName) {
+    if (!drafts) return
     setProbes((prev) => ({ ...prev, [slot]: { status: "loading" } }))
     try {
-      const result = await probeSystemModel(slot)
+      const draft = drafts[slot]
+      const result = await probeSystemModel(slot, {
+        provider: draft.provider,
+        model: draft.model,
+        base_url: draft.base_url,
+        api_key: draft.api_key,
+      })
       setProbes((prev) => ({ ...prev, [slot]: { status: "done", result } }))
     } catch (err) {
       setProbes((prev) => ({

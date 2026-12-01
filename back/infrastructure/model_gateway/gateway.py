@@ -160,15 +160,12 @@ class ModelGateway:
                 "External API access is disabled"
             )
 
+        # 合成基准仍受单独开关约束；真实业务数据在显式启用外部 API 后可出站。
         if (
             self._classification
-            is not DataClassification.SYNTHETIC
+            is DataClassification.SYNTHETIC
+            and not security.synthetic_benchmark_allowed
         ):
-            raise PermissionError(
-                "Only synthetic tasks are allowed"
-            )
-
-        if not security.synthetic_benchmark_allowed:
             raise PermissionError(
                 "Synthetic benchmark is disabled"
             )
