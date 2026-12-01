@@ -79,4 +79,4 @@ function Planner({projectId,datasetId}:{projectId:string;datasetId:string}) {
     </section>
   </div>
 }
-export function GirV2Page(){return <WorkspaceLayout title="智能治理编译器" description="GIR 2.0 · 本体策略与审核映射驱动的治理计划"><DatasetSelector>{(projectId,datasetId)=><Planner key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}
+export function GirV2Page(){return <WorkspaceLayout hideHeading title="治理生产" description="GIR 2.0 · 本体策略与审核映射驱动的治理计划"><DatasetSelector>{(projectId,datasetId)=><Planner key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}

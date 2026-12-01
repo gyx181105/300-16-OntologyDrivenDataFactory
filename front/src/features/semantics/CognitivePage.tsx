@@ -38,6 +38,21 @@ function Inspector({projectId,datasetId}:{projectId:string;datasetId:string}){
 }
 function SemanticWorkspace({projectId,datasetId}:{projectId:string;datasetId:string}){
  const [legacy,setLegacy]=useState(false)
- return <div className="space-y-4"><div className="flex gap-2"><Button variant={legacy?"outline":"default"} onClick={()=>setLegacy(false)}>整表本体生成</Button><Button variant={legacy?"default":"outline"} onClick={()=>setLegacy(true)}>旧版语义识别</Button></div>{legacy?<Inspector projectId={projectId} datasetId={datasetId}/>:<TableOntologyPanel projectId={projectId} datasetId={datasetId}/>}</div>
+ return <div className="space-y-4">
+  {legacy?(
+    <div className="space-y-3">
+      <button type="button" className="text-sm text-muted-foreground underline-offset-4 hover:underline" onClick={()=>setLegacy(false)}>← 返回整表本体生成</button>
+      <Inspector projectId={projectId} datasetId={datasetId}/>
+    </div>
+  ):(
+    <div className="space-y-3">
+      <TableOntologyPanel projectId={projectId} datasetId={datasetId}/>
+      <p className="text-xs text-muted-foreground">
+        需要旧版字段级识别时，
+        <button type="button" className="underline underline-offset-4" onClick={()=>setLegacy(true)}>打开旧版语义识别</button>
+      </p>
+    </div>
+  )}
+ </div>
 }
-export function CognitivePage(){return <WorkspaceLayout title="智能语义工作台" description="基于整表上下文直接构建本体"><DatasetSelector>{(projectId,datasetId)=><SemanticWorkspace key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}
+export function CognitivePage(){return <WorkspaceLayout hideHeading title="识别与审核" description="整表生成本体草案，审核字段映射与规则"><DatasetSelector>{(projectId,datasetId)=><SemanticWorkspace key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}

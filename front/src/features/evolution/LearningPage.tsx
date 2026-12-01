@@ -31,4 +31,4 @@ function Factory({projectId,datasetId}:{projectId:string;datasetId:string}){
  <div className="flex flex-wrap justify-between gap-2 border-t pt-4"><Link className="text-sm underline" to="/production">返回数据生产工作台</Link><Link className="rounded-md bg-foreground text-background px-4 py-2 text-sm" to="/datasets">导入下一份数据，验证知识复用 →</Link></div>
  </div>
 }
-export function LearningPage(){return <WorkspaceLayout title="持续学习工厂" description="训练样本构建、可信知识回流与数据集管理"><DatasetSelector>{(projectId,datasetId)=><Factory key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}
+export function LearningPage(){return <WorkspaceLayout hideHeading title="持续学习" description="训练样本构建、可信知识回流与数据集管理"><DatasetSelector>{(projectId,datasetId)=><Factory key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}

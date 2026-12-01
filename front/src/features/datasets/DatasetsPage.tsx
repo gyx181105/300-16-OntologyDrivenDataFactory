@@ -47,7 +47,7 @@ export function DatasetsPage() {
   const projects = useProjects()
   const selected = useWorkspaceStore(s => s.projectId)
   const projectId = projects.data?.some(p => p.id === selected) ? selected : ""
-  return <WorkspaceLayout title="导入与管理数据集" description="上传 CSV 后自动选择新数据集，也可从列表选择已有数据集。">
+  return <WorkspaceLayout hideHeading title="导入数据" description="上传 CSV 后自动选择新数据集，也可从列表选择已有数据集。">
     {projects.isPending ? <LoadingState /> : projects.isError ? <ErrorState error={projects.error} onRetry={() => void projects.refetch()} /> : !projectId ? <EmptyState title="请选择项目" action={<Link to="/projects" className="underline">前往项目管理</Link>} /> : <ProjectDatasets key={projectId} projectId={projectId} />}
   </WorkspaceLayout>
 }

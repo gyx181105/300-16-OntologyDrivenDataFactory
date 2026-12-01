@@ -44,4 +44,4 @@ function Registry({projectId,datasetId}:{projectId:string;datasetId:string}){
  <div className="flex justify-end"><Link className="rounded-md bg-foreground text-background px-4 py-2 text-sm" to="/learning-factory">查看训练样本与知识回流 →</Link></div>
  </div>
 }
-export function AssetPage(){return <WorkspaceLayout title="数据资产中心" description="治理产物注册、结构预览与来源追踪"><DatasetSelector>{(projectId,datasetId)=><Registry key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}
+export function AssetPage(){return <WorkspaceLayout hideHeading title="数据资产" description="治理产物注册、结构预览与来源追踪"><DatasetSelector>{(projectId,datasetId)=><Registry key={projectId+":"+datasetId} projectId={projectId} datasetId={datasetId}/>}</DatasetSelector></WorkspaceLayout>}

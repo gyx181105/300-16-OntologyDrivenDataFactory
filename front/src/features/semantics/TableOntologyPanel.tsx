@@ -1,9 +1,8 @@
-import { OntologyEditor, type EditPayload } from "./OntologyEditor"
+import { OntologyWorkbench, type EditPayload } from "./OntologyWorkbench"
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { apiClient } from "@/api/client"
 import { Button } from "@/components/ui/button"
-import { OntologyDraftView } from "@/components/ontology-draft-view"
 
 type Draft = {
   concepts: {concept_id:string;label:string;description:string}[]
@@ -79,7 +78,8 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
   const [jobId,setJobId]=useState<string|null>(null)
   const [startedAt,setStartedAt]=useState<number|null>(null)
   const [now,setNow]=useState(()=>Date.now())
-  const [progressOpen,setProgressOpen]=useState(true)
+  const [progressOpen,setProgressOpen]=useState(false)
+  const [controlsOpen,setControlsOpen]=useState(false)
 
   const draftQuery=useQuery({
     queryKey:["table-ontology-draft",projectId,datasetId],
@@ -104,6 +104,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
       setJobId(job.job_id)
       setStartedAt(Date.now())
       setProgressOpen(true)
+      setControlsOpen(false)
     },
   })
 
@@ -136,6 +137,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
   const failed=job?.status==="failed"
   const errorMessage=start.error?.message||(failed?job?.error||"生成失败":null)||(jobQuery.isError?jobQuery.error.message:null)||(draftQuery.isError?draftQuery.error.message:null)
   const hasDraft=!!result
+  const exampleFields=result?result.fields.filter(f=>(f.examples?.length??0)>0).length:0
 
   useEffect(()=>{
     if(job?.status==="succeeded"){
@@ -154,19 +156,57 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
     ? Math.max(job.elapsed_seconds, startedAt? (now-startedAt)/1000 : job.elapsed_seconds)
     : startedAt && busy ? (now-startedAt)/1000 : 0
 
-  return <section className="space-y-4">
-    <div className="rounded-lg border p-4 space-y-3">
-      <h2 className="font-semibold">整表本体生成</h2>
-      <p className="text-sm text-muted-foreground">按字段抽取代表值 + 少量关联行 → 语义模型 → 本体草案。无需向量检索。</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="text-sm">关联行样本 <input type="number" min={1} max={20} value={limit} disabled={busy} onChange={e=>setLimit(Number(e.target.value))} className="w-20 rounded border bg-background p-2"/></label>
-        <Button disabled={busy||save.isPending||!Number.isInteger(limit)||limit<1||limit>20} onClick={()=>{if(hasDraft&&!window.confirm("重新生成将覆盖当前草案和审核结果，确定继续？"))return;start.reset();save.reset();setJobId(null);start.mutate()}}>{busy?"生成中…":(hasDraft?"重新生成":"生成本体")}</Button>
-      </div>
-      {errorMessage&&<p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
-      <p className="text-xs text-muted-foreground">字段 examples 由服务端按列去重抽取；此处仅控制少量完整行，用于辅助跨字段关系。可使用本地或已启用的外部语义模型；结果为待审核草案，离开页面后会自动恢复最近一次结果。</p>
-    </div>
+  const regenerate=()=>{
+    if(hasDraft&&!window.confirm("重新生成将覆盖当前草案和审核结果，确定继续？")) return
+    start.reset()
+    save.reset()
+    setJobId(null)
+    start.mutate()
+  }
 
-    {(busy||job)&&(
+  return <section className="space-y-4">
+    {!hasDraft||controlsOpen||busy||failed?(
+      <div className="rounded-lg border p-4 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">{hasDraft?"重新生成本体":"整表本体生成"}</h2>
+            <p className="text-sm text-muted-foreground">按字段抽取代表值 + 少量关联行 → 语义模型 → 待审核草案。</p>
+          </div>
+          {hasDraft&&!busy&&(
+            <Button variant="outline" size="sm" onClick={()=>setControlsOpen(false)}>收起</Button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="text-sm">关联行样本 <input type="number" min={1} max={20} value={limit} disabled={busy} onChange={e=>setLimit(Number(e.target.value))} className="w-20 rounded border bg-background p-2"/></label>
+          <Button disabled={busy||save.isPending||!Number.isInteger(limit)||limit<1||limit>20} onClick={regenerate}>{busy?"生成中…":(hasDraft?"重新生成":"生成本体")}</Button>
+        </div>
+        {errorMessage&&<p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
+      </div>
+    ):(
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">本体草案</span>
+          <span>·</span>
+          <span>{fromSaved?"已恢复":"本次生成"}</span>
+          {formatUpdatedAt(savedDraft?.updated_at)&&<><span>·</span><span>{formatUpdatedAt(savedDraft?.updated_at)}</span></>}
+          {savedDraft?.stale&&<span className="text-destructive">· 数据已变更，建议重生成</span>}
+          <span>·</span>
+          <span>概念 {result!.draft.concepts.length}</span>
+          <span>·</span>
+          <span>关系 {result!.draft.relations.length}</span>
+          <span>·</span>
+          <span>字段 {exampleFields}/{result!.fields.length}</span>
+          <span>·</span>
+          <span>关联行 {result!.sampled_rows}/{result!.total_rows}</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={()=>setControlsOpen(true)}>生成设置</Button>
+          <Button size="sm" disabled={busy||save.isPending} onClick={regenerate}>重新生成</Button>
+        </div>
+      </div>
+    )}
+
+    {(busy||(job&&(progressOpen||failed)))&&(
       <div className="rounded-lg border p-4 space-y-4" aria-live="polite">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -192,7 +232,6 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
                 style={{width: `${Math.max(6, ((failed?activeIndex:job?.status==="succeeded"?stages.length:activeIndex+1)/stages.length)*100)}%`}}
               />
             </div>
-
             <ol className="space-y-2">
               {stages.map((stage, index)=>{
                 const done=job?.status==="succeeded"||index<activeIndex
@@ -220,32 +259,29 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
     )}
 
     {result&&!busy&&<>
-      <div className="rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
-        {fromSaved
-          ? <>已恢复最近一次待审核草案{formatUpdatedAt(savedDraft?.updated_at)?` · ${formatUpdatedAt(savedDraft?.updated_at)}`:""}{savedDraft?.stale?" · 数据集内容已变更，建议重新生成":""}</>
-          : <>本次生成完成，草案已保存，离开页面后可自动恢复</>}
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[["关联行",result.sampled_rows+" / "+result.total_rows],["有示例字段",result.fields.filter(f=>(f.examples?.length??0)>0).length+" / "+result.fields.length],["概念",result.draft.concepts.length],["关系",result.draft.relations.length]].map(([name,value])=><div key={name} className="rounded border p-3"><div className="text-xs text-muted-foreground">{name}</div><div className="text-xl font-semibold">{value}</div></div>)}
-      </div>
-
-      {savedDraft&&!savedDraft.stale&&!draftQuery.isFetching&&<OntologyEditor
-        key={savedDraft.updated_at??datasetId}
-        draft={savedDraft.result.draft}
-        fields={savedDraft.result.fields}
-        reviews={savedDraft.result.reviews}
-        businessNames={savedDraft.result.business_names}
-        busy={save.isPending}
-        onSave={value=>save.mutate(value)}
-      />}
       {save.isError&&<p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
-      {save.isSuccess&&<p role="status" className="text-sm">编辑与审核已保存</p>}
-      <OntologyDraftView
-        key={`${projectId}:${datasetId}:${result.draft.concepts.length}:${result.fields.length}`}
-        draft={result.draft}
-        fields={result.fields}
-      />
+      {save.isSuccess&&<p role="status" className="text-sm text-muted-foreground">编辑与审核已保存</p>}
+      {savedDraft&&!savedDraft.stale&&!draftQuery.isFetching?(
+        <OntologyWorkbench
+          key={savedDraft.updated_at??datasetId}
+          draft={savedDraft.result.draft}
+          fields={savedDraft.result.fields}
+          reviews={savedDraft.result.reviews}
+          businessNames={savedDraft.result.business_names}
+          busy={save.isPending}
+          onSave={value=>save.mutate(value)}
+        />
+      ):result?(
+        <OntologyWorkbench
+          key={`${projectId}:${datasetId}:preview`}
+          draft={result.draft}
+          fields={result.fields}
+          reviews={result.reviews}
+          businessNames={result.business_names}
+          busy
+          onSave={()=>{}}
+        />
+      ):null}
     </>}
   </section>
 }
