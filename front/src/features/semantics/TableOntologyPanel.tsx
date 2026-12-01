@@ -132,20 +132,46 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
   const busy=start.isPending|| (!!jobId&&!job&&!jobQuery.isError)||job?.status==="queued"||job?.status==="running"
   const jobResult=job?.status==="succeeded"?job.result??undefined:undefined
   const savedDraft=draftQuery.data
-  const result=savedDraft?.result??jobResult
+  // 编辑/保存必须基于已落盘草案（含 updated_at）；不能只用 job 内存结果，否则保存会 422 且像「没反应」
+  const result=savedDraft?.result
+  const displayResult=result??jobResult
+  const draftReady=!!savedDraft?.updated_at&&!savedDraft.stale
+  const draftLoading=!!jobId&&job?.status==="succeeded"&&(draftQuery.isFetching||!draftReady)
+
+  const persistDraft=async(value:EditPayload)=>{
+    const base="/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)
+    let updatedAt=savedDraft?.updated_at
+    if(!updatedAt){
+      const fresh=await queryClient.fetchQuery({
+        queryKey:["table-ontology-draft",projectId,datasetId],
+        queryFn:async()=>(await apiClient.get<SavedDraft>(base+"/table-ontology/draft")).data,
+      })
+      updatedAt=fresh.updated_at
+    }
+    if(!updatedAt) throw new Error("草案尚未就绪，请稍后重试")
+    try{
+      return (await apiClient.put<SavedDraft>(base+"/table-ontology/draft",{
+        ...value,updated_at:updatedAt,
+      })).data
+    }catch(error:unknown){
+      const status=(error as {status?:number})?.status
+      if(status===409){
+        void queryClient.invalidateQueries({queryKey:["table-ontology-draft",projectId,datasetId]})
+        throw new Error("草案已变化，已重新加载；请再点一次保存")
+      }
+      throw error
+    }
+  }
+
   const save=useMutation({
-    mutationFn:async(value:EditPayload)=>(await apiClient.put<SavedDraft>(
-      "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/table-ontology/draft",
-      {...value,updated_at:savedDraft?.updated_at})).data,
+    mutationFn:persistDraft,
     onSuccess:(saved)=>{queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved);setJobId(null);setDirty(false);void queryClient.invalidateQueries({queryKey:["semantic-production",projectId,datasetId]})}
   })
   const promote=useMutation({
     mutationFn:async(value:EditPayload)=>{
       const base="/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)
-      if(dirty){
-        const saved=(await apiClient.put<SavedDraft>(base+"/table-ontology/draft",{
-          ...value,updated_at:savedDraft?.updated_at,
-        })).data
+      if(dirty||!savedDraft?.updated_at){
+        const saved=await persistDraft(value)
         queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved)
         setDirty(false)
       }
@@ -178,8 +204,8 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
   const activeIndex=job?job.stage_index: -1
   const failed=job?.status==="failed"
   const errorMessage=start.error?.message||(failed?job?.error||"生成失败":null)||(jobQuery.isError?jobQuery.error.message:null)||(draftQuery.isError?draftQuery.error.message:null)
-  const hasDraft=!!result
-  const exampleFields=result?result.fields.filter(f=>(f.examples?.length??0)>0).length:0
+  const hasDraft=!!displayResult
+  const exampleFields=displayResult?displayResult.fields.filter(f=>(f.examples?.length??0)>0).length:0
 
   useEffect(()=>{
     if(job?.status==="succeeded"){
@@ -235,13 +261,13 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
           {formatUpdatedAt(savedDraft?.updated_at)&&<><span>·</span><span>{formatUpdatedAt(savedDraft?.updated_at)}</span></>}
           {savedDraft?.stale&&<span className="text-destructive">· 数据已变更，建议重生成</span>}
           <span>·</span>
-          <span>概念 {result!.draft.concepts.length}</span>
+          <span>概念 {displayResult!.draft.concepts.length}</span>
           <span>·</span>
-          <span>关系 {result!.draft.relations.length}</span>
+          <span>关系 {displayResult!.draft.relations.length}</span>
           <span>·</span>
-          <span>字段 {exampleFields}/{result!.fields.length}</span>
+          <span>字段 {exampleFields}/{displayResult!.fields.length}</span>
           <span>·</span>
-          <span>关联行 {result!.sampled_rows}/{result!.total_rows}</span>
+          <span>关联行 {displayResult!.sampled_rows}/{displayResult!.total_rows}</span>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={()=>setControlsOpen(true)}>生成设置</Button>
@@ -302,23 +328,30 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
       </div>
     )}
 
-    {result&&!busy&&<>
-      {save.isError&&<p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
-      {promote.isError&&<p role="alert" className="text-sm text-destructive">{promote.error.message}</p>}
+    {draftLoading&&!busy&&(
+      <p className="text-sm text-muted-foreground" aria-live="polite">正在加载可保存的草案…</p>
+    )}
+    {draftReady&&result&&!busy&&<>
+      {(save.isError||promote.isError)&&(
+        <p role="alert" className="rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {save.error?.message||promote.error?.message}
+        </p>
+      )}
       {save.isSuccess&&!dirty&&!promote.isSuccess&&<p role="status" className="text-sm text-muted-foreground">编辑与审核已保存</p>}
       <OntologyWorkbench
-        key={`${projectId}:${datasetId}:${savedDraft?.updated_at??"local"}`}
+        key={`${projectId}:${datasetId}:${savedDraft.updated_at}`}
         draft={result.draft}
         fields={result.fields}
         reviews={result.reviews}
         businessNames={result.business_names}
         busy={save.isPending}
         promoteBusy={promote.isPending}
+        saveError={save.isError?save.error.message:undefined}
         onDirtyChange={setDirty}
         onSave={value=>save.mutate(value)}
         onPromote={value=>promote.mutate(value)}
       />
     </>}
-    {savedDraft&&!savedDraft.stale&&!busy&&!dirty&&<SemanticProduction projectId={projectId} datasetId={datasetId}/>}
+    {draftReady&&savedDraft&&!savedDraft.stale&&!busy&&!dirty&&<SemanticProduction projectId={projectId} datasetId={datasetId}/>}
   </section>
 }

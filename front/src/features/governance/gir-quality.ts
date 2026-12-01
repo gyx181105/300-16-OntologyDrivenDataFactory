@@ -21,6 +21,8 @@ const OP_TYPE: Record<string, string> = {
   NORMALIZE: "other",
   CAST: "accepted_values",
   VALIDATE: "not_null",
+  UNIQUE: "unique",
+  ACCEPTED_VALUES: "accepted_values",
   MASK: "other",
 }
 
@@ -28,6 +30,8 @@ const OP_TITLE: Record<string, string> = {
   NORMALIZE: "去空格",
   CAST: "类型转换",
   VALIDATE: "必填校验",
+  UNIQUE: "唯一性",
+  ACCEPTED_VALUES: "取值白名单",
   MASK: "遮盖",
 }
 

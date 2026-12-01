@@ -57,7 +57,7 @@ def test_collect_and_merge_reuses_existing_label():
     assert any(c.concept_id == id_map["c_group"] for c in next_snap.concepts)
     policies = default_policies([id_map["c_patient"], id_map["c_group"]])
     assert len(policies) == 2
-    assert all(p.normalize == "trim" and p.required for p in policies)
+    assert all(p.normalize == "trim" and not p.required for p in policies)
 
 
 def test_build_feedback_rows():

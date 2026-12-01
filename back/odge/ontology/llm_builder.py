@@ -69,6 +69,20 @@ def _merge_drafts(context: OntologyContext, drafts: list[OntologyDraft]) -> Onto
     return validate_draft(context, merged)
 
 
+def _drop_dangling_graph(draft: OntologyDraft) -> OntologyDraft:
+    """模型常在分批时引用未定义概念；丢掉悬空关系/规则，避免整批失败。"""
+    concepts = {c.concept_id for c in draft.concepts}
+    return OntologyDraft(
+        concepts=draft.concepts,
+        mappings=draft.mappings,
+        relations=tuple(
+            r for r in draft.relations
+            if r.subject in concepts and r.object in concepts
+        ),
+        rules=tuple(r for r in draft.rules if r.concept_id in concepts),
+    )
+
+
 def generate_ontology(context: OntologyContext, table_name: str, gateway) -> OntologyDraft:
     """一次模型调用；结构错误直接失败，绝不自动补造缺失字段。"""
     payload = json.loads(compact_payload(context, table_name))
@@ -79,7 +93,8 @@ def generate_ontology(context: OntologyContext, table_name: str, gateway) -> Ont
     mappings = raw.get("mappings")
     if not isinstance(mappings, list) or not mappings:
         raise ValueError("Model returned empty field mappings")
-    return validate_draft(context, OntologyDraft.model_validate(raw))
+    draft = _drop_dangling_graph(OntologyDraft.model_validate(raw))
+    return validate_draft(context, draft)
 
 
 def build_table_ontology(

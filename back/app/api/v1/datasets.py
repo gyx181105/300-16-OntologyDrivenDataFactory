@@ -72,6 +72,35 @@ async def profile(project_id: str, dataset_id: str, request: Request):
         except (ValueError, OSError):
             raise HTTPException(422, "Snapshot unavailable or invalid") from None
 
+
+@router.get("/{dataset_id}/rows-preview")
+async def dataset_rows_preview(
+    project_id: str,
+    dataset_id: str,
+    request: Request,
+    offset: int = 0,
+    limit: int = 20,
+):
+    """数据集样本行预览（导入列表点名称打开）。"""
+    from app.services.dataset import load_snapshot as _load_snapshot
+    from app.services.asset_v2 import table_rows_preview as _table_rows_preview
+
+    if offset < 0 or not 1 <= limit <= 50:
+        raise HTTPException(422, "Invalid preview window")
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+    try:
+        table = await run_in_threadpool(
+            _load_snapshot, request.app.state.settings.storage.datasets_dir, dataset
+        )
+        preview = await run_in_threadpool(
+            _table_rows_preview, table, offset, limit
+        )
+    except (ValueError, OSError):
+        raise HTTPException(422, "Snapshot unavailable or invalid") from None
+    return {"label": dataset.name, **preview}
+
+
 from app.services.semantic_inspection import semantic_inspection, graph_inspection
 
 async def inspect_semantic_resource(project_id, dataset_id, request, operation):
@@ -255,6 +284,7 @@ async def gir_v2_preview(project_id: str, dataset_id: str, body: PolicySnapshot,
     actor = await current_user(request)
     if actor["role"] not in ("admin", "reviewer"):
         raise HTTPException(403, "Reviewer required")
+    _gir_log = logging.getLogger("odge.gir.api")
     async with request.app.state.database.session() as session:
         dataset = await scoped_dataset(session, project_id, dataset_id)
         snapshot = await project_ontology(request, await get_project(session, project_id))
@@ -270,16 +300,36 @@ async def gir_v2_preview(project_id: str, dataset_id: str, body: PolicySnapshot,
                 if r.concept_id is None:
                     continue
                 if columns.get(r.field_id) != r.field_name:
-                    raise ValueError("Review field mismatch")
+                    _gir_log.error(
+                        "review field mismatch project=%s dataset=%s field=%s review_name=%s column=%s",
+                        project_id, dataset_id, r.field_id, r.field_name, columns.get(r.field_id),
+                    )
+                    raise ValueError(
+                        f"Review field mismatch: field={r.field_id} "
+                        f"review_name={r.field_name} column={columns.get(r.field_id)}"
+                    )
                 bindings.append(ReviewedBinding(project_id=project_id,snapshot_id=dataset.id,
                     ontology_id=snapshot.ontology_id,ontology_version=snapshot.version,
                     field_id=r.field_id,concept_id=r.concept_id,review_id=r.feedback_id))
+            _gir_log.info(
+                "gir preview project=%s dataset=%s reviews=%s bindings=%s policies=%s rows=%s",
+                project_id, dataset_id, len(records), len(bindings),
+                len(body.policies), table.num_rows,
+            )
             prepared = await run_in_threadpool(prepare_v2,project_id=project_id,snapshot_id=dataset.id,
                 table=table,ontology=snapshot,policies=body,bindings=bindings,columns=columns)
+            _gir_log.info(
+                "gir preview ok project=%s dataset=%s nodes=%s hash=%s",
+                project_id, dataset_id, len(prepared.dag.nodes), prepared.execution_hash[:12],
+            )
             return {"dag":prepared.dag,"execution_hash":prepared.execution_hash,
                     "columns":dict(prepared.columns),"status":"review_required","execution_enabled":False}
         except (ValueError, OSError) as exc:
-            detail = str(exc).strip()[:200]
+            detail = str(exc).strip()[:400]
+            _gir_log.error(
+                "gir preview failed project=%s dataset=%s error=%s",
+                project_id, dataset_id, detail,
+            )
             raise HTTPException(
                 422,
                 detail or "缺少已审核字段映射，或策略与本体不匹配",
@@ -369,6 +419,7 @@ async def execute_gir_job(project_id:str,dataset_id:str,job_id:str,body:ApproveG
     # 当前沿用管理员执行权限；不向普通审核员开放执行。
     if actor["role"]!="admin":
         raise HTTPException(403,"Administrator required")
+    _gir_log=logging.getLogger("odge.gir.api")
     db=request.app.state.database
     storage=request.app.state.settings.storage
     async with db.session() as session:
@@ -384,6 +435,7 @@ async def execute_gir_job(project_id:str,dataset_id:str,job_id:str,body:ApproveG
         table=await run_in_threadpool(load_snapshot,storage.datasets_dir,dataset)
     preview=await gir_v2_preview(project_id,dataset_id,policy,request)
     if preview["execution_hash"]!=body.execution_hash or saved["execution_hash"]!=body.execution_hash:
+        _gir_log.error("gir execute plan changed project=%s dataset=%s job=%s",project_id,dataset_id,job_id)
         raise HTTPException(409,"Plan changed; compile again")
     async with db.transaction() as session:
         await scoped_dataset(session,project_id,dataset_id)
@@ -392,6 +444,10 @@ async def execute_gir_job(project_id:str,dataset_id:str,job_id:str,body:ApproveG
             GovernanceJobV2.execution_hash==body.execution_hash).values(status="running"))
         if changed.rowcount!=1:
             raise HTTPException(409,"Job already changed")
+    _gir_log.info(
+        "gir execute start project=%s dataset=%s job=%s rows=%s nodes=%s",
+        project_id,dataset_id,job_id,table.num_rows,len(saved.get("dag",{}).get("nodes",[])),
+    )
     try:
         report=await run_in_threadpool(execute_saved,preview=saved,approval_json=approval_json,table=table,
             project_id=project_id,dataset_id=dataset_id,job_id=job_id,root=storage.artifacts_dir)
@@ -401,12 +457,23 @@ async def execute_gir_job(project_id:str,dataset_id:str,job_id:str,body:ApproveG
             if changed.rowcount!=1:
                 raise RuntimeError("Execution state changed")
             session.add(GovernanceResultV2(job_id=job_id,report_json=json.dumps(report,ensure_ascii=False)))
+        quality=report.get("quality") or {}
+        _gir_log.info(
+            "gir execute ok project=%s dataset=%s job=%s passed=%s rejected=%s",
+            project_id,dataset_id,job_id,quality.get("passed_rows"),quality.get("rejected_rows"),
+        )
         return {"id":job_id,"status":"validated","quality":report["quality"]}
-    except Exception:
-        logging.getLogger(__name__).error("GIR V2 execution failed: job=%s",job_id)
+    except Exception as exc:
+        detail=str(exc).strip()[:400]
+        _gir_log.error(
+            "gir execute failed project=%s dataset=%s job=%s error_type=%s error=%s",
+            project_id,dataset_id,job_id,type(exc).__name__,detail or "(empty)",
+        )
         async with db.transaction() as session:
             await session.execute(update(GovernanceJobV2).where(GovernanceJobV2.id==job_id,
                 GovernanceJobV2.status=="running").values(status="failed"))
+        if isinstance(exc,ValueError) and detail:
+            raise HTTPException(422,detail) from None
         raise HTTPException(500,"Governance execution failed") from None
 
 @router.get("/{dataset_id}/gir-v2/jobs/{job_id}/result")
@@ -424,6 +491,76 @@ async def gir_job_result(project_id:str,dataset_id:str,job_id:str,request:Reques
         report=json.loads(result.report_json)
         # 只暴露统计及血缘；隔离文件和存储路径不通过此接口返回。
         return {"quality":report["quality"],"lineage":report["lineage"]}
+
+
+from app.services.asset_v2 import artifact_rows_preview, table_rows_preview
+
+@router.get("/{dataset_id}/gir-v2/jobs/{job_id}/rows-preview")
+async def gir_job_rows_preview(
+    project_id: str,
+    dataset_id: str,
+    job_id: str,
+    request: Request,
+    kind: Literal["input", "processed", "quarantine"] = "processed",
+    offset: int = 0,
+    limit: int = 20,
+):
+    """治理完成后预览原始 / 合格 / 隔离样本行（供结果卡片点开）。"""
+    actor = await current_user(request)
+    if actor["role"] not in ("admin", "reviewer"):
+        raise HTTPException(403, "Reviewer required")
+    if offset < 0 or not 1 <= limit <= 50:
+        raise HTTPException(422, "Invalid preview window")
+    storage = request.app.state.settings.storage
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        result = await session.scalar(
+            select(GovernanceResultV2)
+            .join(GovernanceJobV2, GovernanceResultV2.job_id == GovernanceJobV2.id)
+            .where(
+                GovernanceJobV2.id == job_id,
+                GovernanceJobV2.dataset_id == dataset_id,
+                GovernanceJobV2.status == "validated",
+            )
+        )
+        if result is None:
+            raise HTTPException(404, "Result not available")
+        report = json.loads(result.report_json)
+    labels = {
+        "input": "原始记录",
+        "processed": "合格记录",
+        "quarantine": "隔离记录",
+    }
+    try:
+        if kind == "input":
+            table = await run_in_threadpool(
+                load_snapshot, storage.datasets_dir, dataset
+            )
+            preview = await run_in_threadpool(
+                table_rows_preview, table, offset, limit
+            )
+        else:
+            artifacts = report["publication"]["artifacts"]
+            artifact = artifacts.get(kind)
+            if artifact is None:
+                raise HTTPException(404, "Artifact not available")
+            preview = await run_in_threadpool(
+                artifact_rows_preview,
+                storage.artifacts_dir,
+                artifact,
+                kind,
+                offset,
+                limit,
+            )
+    except HTTPException:
+        raise
+    except (ValueError, OSError, KeyError):
+        raise HTTPException(409, "Preview integrity check failed") from None
+    return {
+        "kind": kind,
+        "label": labels[kind],
+        **preview,
+    }
 
 
 from app.models.asset_v2 import DataAssetV2
@@ -623,16 +760,38 @@ async def asset_detail(project_id:str,dataset_id:str,asset_id:str,request:Reques
 
 
 from fastapi.responses import FileResponse
-from app.services.asset_v2 import resolve_processed
+from starlette.background import BackgroundTask
+from app.services.asset_v2 import resolve_governance_artifact
+import os as _os
 import re as _re
+import tempfile as _tempfile
+import pyarrow.csv as _pacsv
+import pyarrow.parquet as _pq
 
 
-def _safe_download_name(name: str, fallback: str) -> str:
+def _safe_download_name(name: str, fallback: str, ext: str = "csv") -> str:
     cleaned = _re.sub(r"[^\w\u4e00-\u9fff.-]+", "_", (name or "").strip())[:80]
-    return f"{cleaned or fallback}.parquet"
+    return f"{cleaned or fallback}.{ext}"
 
 
-async def _validated_processed_artifact(session, project_id: str, dataset_id: str, job_id: str):
+def _write_temp_csv(table) -> str:
+    fd, path = _tempfile.mkstemp(suffix=".csv")
+    _os.close(fd)
+    try:
+        _pacsv.write_csv(table, path)
+    except Exception:
+        _os.unlink(path)
+        raise
+    return path
+
+
+def _artifact_to_temp_csv(root, artifact, kind: str) -> str:
+    parquet_path = resolve_governance_artifact(root, artifact, kind)
+    table = _pq.read_table(parquet_path)
+    return _write_temp_csv(table)
+
+
+async def _validated_job_report(session, project_id: str, dataset_id: str, job_id: str):
     await scoped_dataset(session, project_id, dataset_id)
     result = await session.scalar(
         select(GovernanceResultV2)
@@ -645,34 +804,52 @@ async def _validated_processed_artifact(session, project_id: str, dataset_id: st
     )
     if result is None:
         raise HTTPException(404, "Validated result required")
-    report = json.loads(result.report_json)
-    return report["publication"]["artifacts"]["processed"]
+    return json.loads(result.report_json)
 
 
 @router.get("/{dataset_id}/gir-v2/jobs/{job_id}/download")
-async def download_job_processed(project_id: str, dataset_id: str, job_id: str, request: Request):
-    """下载已执行治理的合格 Parquet（不含隔离数据）。仅管理员。"""
+async def download_job_artifact(
+    project_id: str,
+    dataset_id: str,
+    job_id: str,
+    request: Request,
+    kind: Literal["input", "processed", "quarantine"] = "processed",
+):
+    """下载治理任务的原始 / 合格 / 隔离 CSV。仅管理员。"""
     actor = await current_user(request)
     if actor["role"] != "admin":
         raise HTTPException(403, "Administrator required")
+    storage = request.app.state.settings.storage
+    labels = {"input": "input", "processed": "processed", "quarantine": "quarantine"}
     async with request.app.state.database.session() as session:
-        artifact = await _validated_processed_artifact(session, project_id, dataset_id, job_id)
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        report = await _validated_job_report(session, project_id, dataset_id, job_id)
     try:
-        path = await run_in_threadpool(
-            resolve_processed, request.app.state.settings.storage.artifacts_dir, artifact,
-        )
+        if kind == "input":
+            table = await run_in_threadpool(load_snapshot, storage.datasets_dir, dataset)
+            path = await run_in_threadpool(_write_temp_csv, table)
+        else:
+            artifact = report["publication"]["artifacts"].get(kind)
+            if artifact is None:
+                raise HTTPException(404, "Artifact not available")
+            path = await run_in_threadpool(
+                _artifact_to_temp_csv, storage.artifacts_dir, artifact, kind,
+            )
+    except HTTPException:
+        raise
     except (ValueError, OSError):
         raise HTTPException(409, "Asset integrity check failed") from None
     return FileResponse(
         path,
-        media_type="application/octet-stream",
-        filename=_safe_download_name(f"processed-{job_id[:8]}", "processed"),
+        media_type="text/csv; charset=utf-8",
+        filename=_safe_download_name(f"{labels[kind]}-{job_id[:8]}", labels[kind]),
+        background=BackgroundTask(_os.unlink, path),
     )
 
 
 @router.get("/{dataset_id}/gir-v2/assets/{asset_id}/download")
 async def download_asset_processed(project_id: str, dataset_id: str, asset_id: str, request: Request):
-    """下载已注册资产的合格 Parquet。仅管理员。"""
+    """下载已注册资产的合格 CSV。仅管理员。"""
     actor = await current_user(request)
     if actor["role"] != "admin":
         raise HTTPException(403, "Administrator required")
@@ -698,14 +875,18 @@ async def download_asset_processed(project_id: str, dataset_id: str, asset_id: s
             raise HTTPException(409, "Manifest mismatch")
     try:
         path = await run_in_threadpool(
-            resolve_processed, request.app.state.settings.storage.artifacts_dir, artifact,
+            _artifact_to_temp_csv,
+            request.app.state.settings.storage.artifacts_dir,
+            artifact,
+            "processed",
         )
     except (ValueError, OSError):
         raise HTTPException(409, "Asset integrity check failed") from None
     return FileResponse(
         path,
-        media_type="application/octet-stream",
+        media_type="text/csv; charset=utf-8",
         filename=_safe_download_name(asset.name, f"asset-{asset_id[:8]}"),
+        background=BackgroundTask(_os.unlink, path),
     )
 
 

@@ -186,8 +186,9 @@ def build_feedback_rows(
 
 def default_policies(concept_ids: list[str]) -> list[ConceptPolicy]:
     ordered = sorted(set(concept_ids))
+    # 默认只去空格；必填/唯一由规则包显式配置，避免空列拖垮整表。
     return [
-        ConceptPolicy(concept_id=cid, normalize="trim", cast=None, required=True, redact=False)
+        ConceptPolicy(concept_id=cid, normalize="trim", cast=None, required=False, redact=False)
         for cid in ordered
     ]
 

@@ -4,10 +4,12 @@
  */
 export { AssetDetail } from "./AssetDetail"
 export { AssetDetailHeader } from "./AssetDetailHeader"
+export { AssetLineageSummary } from "./AssetLineageSummary"
 export { AssetMetaSummary } from "./AssetMetaSummary"
 export { AssetSchemaTable } from "./AssetSchemaTable"
 export { formatRows, formatTime, shortId } from "./format"
 export type {
+  AssetLineage,
   AssetManifest,
   AssetSchemaField,
   AssetSummary,

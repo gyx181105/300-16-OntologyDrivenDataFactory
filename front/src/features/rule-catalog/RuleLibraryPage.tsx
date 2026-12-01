@@ -28,6 +28,8 @@ type FieldRow = {
 type FieldPolicy = {
   trim: boolean
   required: boolean
+  unique: boolean
+  acceptedValues: string
   redact: boolean
   cast: RuleOps["cast"]
 }
@@ -52,13 +54,30 @@ type DraftEnvelope = {
 }
 
 function emptyPolicy(): FieldPolicy {
-  return { trim: false, required: false, redact: false, cast: null }
+  return {
+    trim: false,
+    required: false,
+    unique: false,
+    acceptedValues: "",
+    redact: false,
+    cast: null,
+  }
+}
+
+function parseAcceptedValues(text: string): string[] | null {
+  const values = text
+    .split(/[,，]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return values.length ? values.slice(0, 64) : null
 }
 
 function opsFromPolicy(p: FieldPolicy): RuleOps {
   return {
     normalize: p.trim ? "trim" : null,
     required: p.required,
+    unique: p.unique,
+    accepted_values: parseAcceptedValues(p.acceptedValues),
     redact: p.redact,
     cast: p.cast,
   }
@@ -68,13 +87,22 @@ function policyFromOps(ops: RuleOps): FieldPolicy {
   return {
     trim: ops.normalize === "trim",
     required: ops.required,
+    unique: Boolean(ops.unique),
+    acceptedValues: ops.accepted_values?.join(", ") ?? "",
     redact: ops.redact,
     cast: ops.cast,
   }
 }
 
 function isActive(p: FieldPolicy) {
-  return p.trim || p.required || p.redact || !!p.cast
+  return (
+    p.trim ||
+    p.required ||
+    p.unique ||
+    !!parseAcceptedValues(p.acceptedValues) ||
+    p.redact ||
+    !!p.cast
+  )
 }
 
 function hydratePolicies(pack: RulePack, fields: FieldRow[]): Record<string, FieldPolicy> {
@@ -162,6 +190,14 @@ function OpsControls({
       <label className="inline-flex items-center gap-1">
         <input
           type="checkbox"
+          checked={policy.unique}
+          onChange={(e) => onChange({ unique: e.target.checked })}
+        />
+        唯一
+      </label>
+      <label className="inline-flex items-center gap-1">
+        <input
+          type="checkbox"
           checked={policy.redact}
           onChange={(e) => onChange({ redact: e.target.checked })}
         />
@@ -185,6 +221,25 @@ function OpsControls({
             </option>
           ))}
         </select>
+      </label>
+      <label className="inline-flex items-center gap-1">
+        值域
+        <input
+          className="w-[160px] rounded border bg-background p-1"
+          placeholder="可选，如 男,女"
+          value={policy.acceptedValues}
+          onChange={(e) => onChange({ acceptedValues: e.target.value })}
+          aria-label="接受值域，逗号分隔；留空表示不限制"
+        />
+        {policy.acceptedValues ? (
+          <button
+            type="button"
+            className="text-xs text-muted-foreground underline"
+            onClick={() => onChange({ acceptedValues: "" })}
+          >
+            清除
+          </button>
+        ) : null}
       </label>
     </div>
   )
@@ -381,6 +436,8 @@ function LibraryEditor({
       next[f.field_id] = {
         trim: f.physical_type === "string",
         required: true,
+        unique: false,
+        acceptedValues: "",
         redact: false,
         cast: null,
       }
@@ -402,6 +459,7 @@ function LibraryEditor({
 
   const qualityItems = pack.items.filter((i) => i.quality)
   const fieldItemsOnly = pack.items.filter((i) => i.target.kind === "field_name")
+  const conceptItems = pack.items.filter((i) => i.target.kind !== "field_name")
 
   return (
     <div className="space-y-5">
@@ -409,9 +467,50 @@ function LibraryEditor({
         <Button asChild variant="outline" size="sm">
           <Link to="/rules">← 治理规则列表</Link>
         </Button>
+        <p className="text-xs text-muted-foreground">
+          本包共 {pack.items.length} 条：字段处理 {fieldItemsOnly.length} ·
+          概念/通配 {conceptItems.length}（治理页会合并执行）
+        </p>
       </div>
 
-      {qualityItems.length > 0 && (
+      {conceptItems.length > 0 && (
+        <section className="rounded-md border p-4 space-y-3">
+          <div>
+            <h2 className="font-medium">概念 / 通配规则（随包内置）</h2>
+            <p className="text-xs text-muted-foreground mt-1">
+              通配 * 只会给「下方已勾选字段」补默认去空格，不会对全表每个字段建步骤。
+              清洗过程条数应与字段处理数一致（标准清洗包除外，它会扫已审核字段）。
+            </p>
+          </div>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {conceptItems.map((item) => (
+              <li
+                key={item.id}
+                className="rounded border bg-muted/20 px-3 py-2 text-sm"
+              >
+                <div className="font-medium">{item.name}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  目标{" "}
+                  {item.target.kind === "concept_label"
+                    ? item.target.value === "*"
+                      ? "全部概念 (*)"
+                      : `概念「${item.target.value}」`
+                    : item.target.kind === "concept_id"
+                      ? `概念 ID ${item.target.value}`
+                      : item.target.value}
+                  {item.quality
+                    ? ` · 质量维 ${QUALITY_DIM_LABEL[item.quality.dim]}`
+                    : ""}
+                  {item.note ? ` · ${item.note}` : ""}
+                </div>
+                <div className="text-xs mt-1">{describeRuleOps(item.ops)}</div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {qualityItems.length > 0 && conceptItems.every((i) => !i.quality) && (
         <section className="rounded-md border p-4 space-y-3">
           <div>
             <h2 className="font-medium">质量维度</h2>
@@ -508,7 +607,12 @@ function LibraryEditor({
       {fieldItemsOnly.length > 0 && !fields.length && (
         <section className="rounded-md border p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>已保存字段处理 {fieldItemsOnly.length} 条</span>
+            <span>
+              已保存字段处理 {fieldItemsOnly.length} 条
+              {conceptItems.length
+                ? `（另有概念/通配 ${conceptItems.length} 条，见上方）`
+                : ""}
+            </span>
             <Button onClick={() => load.mutate()} disabled={load.isPending}>
               {load.isPending ? "加载中…" : "继续添加清洗规则"}
             </Button>

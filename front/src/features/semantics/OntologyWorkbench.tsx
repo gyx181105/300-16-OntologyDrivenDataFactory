@@ -40,6 +40,7 @@ type Props = {
   businessNames?: Record<string, string>
   busy: boolean
   promoteBusy?: boolean
+  saveError?: string
   onSave: (value: EditPayload) => void
   onPromote?: (value: EditPayload) => void
   onDirtyChange?: (dirty: boolean) => void
@@ -54,6 +55,7 @@ export function OntologyWorkbench({
   businessNames,
   busy,
   promoteBusy = false,
+  saveError,
   onSave,
   onPromote,
   onDirtyChange,
@@ -208,11 +210,12 @@ export function OntologyWorkbench({
           <span>关系 {d.relations.length}</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button disabled={busy || promoteBusy} onClick={() => onSave(value)}>
+          <Button type="button" disabled={busy || promoteBusy} onClick={() => onSave(value)}>
             {busy ? "保存中…" : dirty ? "保存编辑与审核（未保存）" : "保存编辑与审核"}
           </Button>
           {onPromote && (
             <Button
+              type="button"
               variant="outline"
               disabled={busy || promoteBusy || promotable < 1}
               title={
@@ -229,6 +232,11 @@ export function OntologyWorkbench({
           )}
         </div>
       </div>
+      {saveError && (
+        <p role="alert" className="rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {saveError}
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {tabs.map((item) => (

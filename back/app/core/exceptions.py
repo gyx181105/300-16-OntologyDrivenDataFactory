@@ -768,18 +768,23 @@ async def http_exception_handler(
     )
 
     # 默认不回传 detail，避免第三方异常泄漏。
-    # 对本服务主动抛出的短字符串 detail（如 CSV 校验），允许安全回传。
+    # 对本服务主动抛出的短字符串 detail（如 CSV/治理校验），允许安全回传。
     registry_spec = ERROR_REGISTRY[code]
     detail = exc.detail
-    if (
-        isinstance(detail, str)
-        and 0 < len(detail) <= 200
-        and "\n" not in detail
-        and "Traceback" not in detail
-    ):
+    safe_detail = (
+        detail
+        if (
+            isinstance(detail, str)
+            and 0 < len(detail) <= 400
+            and "\n" not in detail
+            and "Traceback" not in detail
+        )
+        else None
+    )
+    if safe_detail:
         from dataclasses import replace
 
-        spec = replace(registry_spec, message=detail)
+        spec = replace(registry_spec, message=safe_detail)
     else:
         spec = registry_spec
 
@@ -788,7 +793,9 @@ async def http_exception_handler(
         error_type=type(exc).__name__,
         status=exc.status_code,
     ).warning(
-        "HTTP request failed"
+        f"HTTP request failed: {safe_detail}"
+        if safe_detail
+        else "HTTP request failed"
     )
 
     return build_error_response(

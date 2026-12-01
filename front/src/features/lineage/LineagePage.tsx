@@ -1,6 +1,6 @@
 import {useState} from "react"
 import {useQuery} from "@tanstack/react-query"
-import {Link} from "react-router-dom"
+import {Link, useLocation} from "react-router-dom"
 import {ReactFlow,Background,Controls,type Node,type Edge} from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
 import {WorkspaceLayout} from "@/layouts/WorkspaceLayout"
@@ -10,10 +10,17 @@ import {Button} from "@/components/ui/button"
 type Lineage={snapshot_id:string;ontology_id:string;ontology_version:string;policy_version:string;input_hash:string;output_hash:string;quarantine_hash:string;execution_hash:string;fields:{field_id:string;physical_name:string;input_type:string;output_type:string}[];nodes:{node_id:string;field_id:string;concept_id:string;review_id:string|null;operator:string;depends_on:string[];failed_count:number}[]}
 function Inspector({projectId,datasetId}:{projectId:string;datasetId:string}){
  const base="/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/gir-v2"
+ const location=useLocation()
+ const handedOff=typeof (location.state as {jobId?:string}|null)?.jobId==="string"
+  ?(location.state as {jobId:string}).jobId:""
  const jobs=useQuery({queryKey:["lineage-jobs",base],queryFn:async()=>(await apiClient.get<{id:string;status:string}[]>(base+"/jobs")).data})
- const [job,setJob]=useState("")
+ const [job,setJob]=useState(handedOff)
  const completed=jobs.data?.filter(j=>j.status==="validated")??[]
- const active=completed.find(j=>j.id===job)?.id??completed[0]?.id??""
+ const active=
+  completed.find(j=>j.id===job)?.id
+  ?? completed.find(j=>j.id===handedOff)?.id
+  ?? completed[0]?.id
+  ?? ""
  const result=useQuery({queryKey:["lineage-result",base,active],enabled:!!active,queryFn:async()=>(await apiClient.get<{lineage:Lineage}>(base+"/jobs/"+encodeURIComponent(active)+"/result")).data})
  return <div className="space-y-4"><div className="flex flex-wrap items-center gap-3"><label className="text-sm">已完成治理任务</label><select className="border rounded-md bg-background p-2 text-sm" value={active} onChange={e=>setJob(e.target.value)}><option value="">请选择</option>{completed.map(j=><option key={j.id} value={j.id}>{j.id}</option>)}</select><Button variant="outline" onClick={()=>void jobs.refetch()}>刷新</Button></div>
  {jobs.isError?<p role="alert" className="text-destructive text-sm">{jobs.error.message}</p>:jobs.isPending?<p>加载任务…</p>:!active?<div className="border rounded-lg p-6 space-y-2"><h2 className="font-medium">尚无已完成治理任务</h2><p className="text-sm text-muted-foreground">执行治理后自动生成结构血缘。</p><Link className="underline text-sm" to="/gir-v2">前往治理编译器 →</Link></div>:result.isError?<div><p role="alert">{result.error.message}</p><Button onClick={()=>void result.refetch()}>重试</Button></div>:result.data?<Graph key={active} lineage={result.data.lineage}/>:<p>加载血缘…</p>}</div>

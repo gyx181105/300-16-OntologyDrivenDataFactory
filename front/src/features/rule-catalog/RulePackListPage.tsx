@@ -146,8 +146,20 @@ export function RulePackListPage() {
                   <TableCell className="tabular-nums text-muted-foreground">
                     {pack.version}
                   </TableCell>
-                  <TableCell className="tabular-nums">
+                  <TableCell className="tabular-nums text-xs whitespace-normal">
                     {pack.items.length}
+                    <div className="text-muted-foreground">
+                      字段{" "}
+                      {
+                        pack.items.filter((i) => i.target.kind === "field_name")
+                          .length
+                      }{" "}
+                      · 其它{" "}
+                      {
+                        pack.items.filter((i) => i.target.kind !== "field_name")
+                          .length
+                      }
+                    </div>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {formatTime(pack.updated_at)}

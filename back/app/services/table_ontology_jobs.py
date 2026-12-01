@@ -205,10 +205,21 @@ def run_table_ontology_job(
         if "empty field mappings" in detail:
             _fail(job_id, "模型返回空映射，请检查本地模型服务或减小抽样后重试")
         elif "exactly once" in detail:
-            _fail(job_id, "模型未覆盖全部字段映射，已按宽表分批重试仍失败，请减小抽样或检查模型输出长度")
+            _fail(
+                job_id,
+                "模型未覆盖全部字段映射，已按宽表分批重试仍失败，请减小抽样或检查模型输出长度",
+            )
         elif "exceeds character budget" in detail:
             _fail(job_id, "表格上下文超限，请减小抽样行数后重试")
         else:
-            _fail(job_id, "表格上下文超限、快照异常或本体结构不完整")
-    except Exception:
-        _fail(job_id, "模型调用失败或输出不完整，请检查模型服务及输出长度")
+            # 保留真实原因，避免笼统提示掩盖 DeepSeek/校验失败
+            short = detail[:180] if detail else "未知错误"
+            _fail(job_id, f"生成本体失败：{short}")
+    except Exception as exc:
+        detail = str(exc).strip()[:180]
+        _fail(
+            job_id,
+            f"模型调用失败或输出不完整：{detail}"
+            if detail
+            else "模型调用失败或输出不完整，请检查模型服务及输出长度",
+        )

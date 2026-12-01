@@ -13,10 +13,13 @@ import {
 } from "./GirV2ExecutionProgress"
 import { GirQualityReport } from "./GirQualityReport"
 import { downloadArtifact } from "./downloadArtifact"
-import type { Policy, PolicyOps } from "./policy-model"
+import { type Policy, type PolicyOps } from "./policy-model"
 import {
   listRulePacks,
   STANDARD_CLEAN_PACK_ID,
+  STANDARD_GENDER_FIELDS,
+  STANDARD_GENDER_VALUES,
+  STANDARD_ID_FIELDS,
 } from "@/features/rule-catalog/store"
 import type { RulePack } from "@/features/rule-catalog/types"
 
@@ -50,6 +53,8 @@ type PromoteResult = {
     normalize: PolicyOps["normalize"]
     cast: PolicyOps["cast"]
     required: boolean
+    unique?: boolean
+    accepted_values?: string[] | null
     redact: boolean
   }[]
 }
@@ -113,73 +118,262 @@ async function loadExistingBindings(base: string): Promise<PromoteResult> {
       concept_id,
       normalize: "trim" as const,
       cast: null,
-      required: true,
+      required: false,
+      unique: false,
+      accepted_values: null,
       redact: false,
     })),
   }
 }
 
 function hasOps(ops: PolicyOps) {
-  return Boolean(ops.normalize || ops.cast || ops.required || ops.redact)
+  return Boolean(
+    ops.normalize ||
+      ops.cast ||
+      ops.required ||
+      ops.unique ||
+      (ops.accepted_values && ops.accepted_values.length) ||
+      ops.redact,
+  )
+}
+
+function toPolicyOps(ops: {
+  normalize: PolicyOps["normalize"] | "lower" | "upper" | null
+  cast: PolicyOps["cast"]
+  required: boolean
+  required_fields?: string[] | null
+  unique?: boolean
+  unique_fields?: string[] | null
+  accepted_values?: string[] | null
+  redact: boolean
+}): PolicyOps {
+  return {
+    normalize: ops.normalize === "trim" ? "trim" : null,
+    cast: ops.cast,
+    required: ops.required,
+    required_fields: ops.required_fields?.length
+      ? [...ops.required_fields]
+      : null,
+    unique: Boolean(ops.unique),
+    unique_fields: ops.unique_fields?.length ? [...ops.unique_fields] : null,
+    accepted_values: ops.accepted_values?.length
+      ? [...ops.accepted_values]
+      : null,
+    redact: ops.redact,
+  }
+}
+
+function fieldLookup(bindings: PromoteResult["bindings"]) {
+  const exact = new Map<string, string>()
+  const folded = new Map<string, string>()
+  for (const b of bindings) {
+    exact.set(b.field_name, b.concept_id)
+    folded.set(b.field_name.toLowerCase(), b.concept_id)
+  }
+  return {
+    resolve(name: string) {
+      return exact.get(name) ?? folded.get(name.toLowerCase())
+    },
+  }
+}
+
+function looksLikeIdField(name: string) {
+  const n = name.toLowerCase()
+  // 只认患者/住院标识；勿把 icd10_code、exam_id、name 等当成主键
+  return (
+    n === "id" ||
+    n === "patient_sn" ||
+    n === "patient_id" ||
+    n === "pat_no" ||
+    n.endsWith("patient_sn") ||
+    n.endsWith("patient_id") ||
+    n.includes("inpatient_no") ||
+    name.includes("患者ID") ||
+    name.includes("患者编号") ||
+    name.includes("住院号")
+  )
+}
+
+function looksLikeGenderField(name: string) {
+  const n = name.toLowerCase()
+  return n.includes("gender") || n.includes("sex") || name.includes("性别")
 }
 
 function policiesFromPack(pack: RulePack, promote: PromoteResult): Policy[] {
-  const byField = new Map(
-    promote.bindings.map((b) => [b.field_name, b.concept_id]),
-  )
+  const fields = fieldLookup(promote.bindings)
+  // 不吃 promote.policies 里的默认必填——否则规则包怎么改都会被「全概念 required」盖住
   const next = new Map<string, PolicyOps>()
-  for (const p of promote.policies) {
-    next.set(p.concept_id, {
-      normalize: p.normalize === "trim" ? "trim" : p.normalize,
-      cast: p.cast,
-      required: p.required,
-      redact: p.redact,
-    })
-  }
+  const uniqueByConcept = new Map<string, Set<string>>()
+  const requiredByConcept = new Map<string, Set<string>>()
+  const activeByConcept = new Map<string, Set<string>>()
   const boundConcepts = [...new Set(promote.bindings.map((b) => b.concept_id))]
   const boundSet = new Set(boundConcepts)
+  const fieldIdByName = new Map(
+    promote.bindings.map((b) => [b.field_name.toLowerCase(), b.field_id]),
+  )
 
-  const applyOps = (conceptId: string, ops: PolicyOps) => {
-    if (!boundSet.has(conceptId) || !hasOps(ops)) return
+  const markActiveField = (conceptId: string, fieldId: string) => {
+    if (!boundSet.has(conceptId)) return
+    if (!activeByConcept.has(conceptId)) activeByConcept.set(conceptId, new Set())
+    activeByConcept.get(conceptId)!.add(fieldId)
+  }
+
+  const ensureBase = (conceptId: string) => {
+    if (next.has(conceptId)) return
     next.set(conceptId, {
-      normalize: ops.normalize,
-      cast: ops.cast,
-      required: ops.required,
-      redact: ops.redact,
+      normalize: null,
+      cast: null,
+      required: false,
+      unique: false,
+      unique_fields: null,
+      accepted_values: null,
+      redact: false,
     })
   }
 
-  // 先套用通配（*），再被具体字段/概念覆盖
-  for (const item of pack.items) {
-    if (item.target.kind !== "concept_label" || item.target.value !== "*") continue
-    for (const conceptId of boundConcepts) applyOps(conceptId, item.ops)
+  const mergeOps = (conceptId: string, ops: PolicyOps) => {
+    if (!boundSet.has(conceptId) || !hasOps(ops)) return
+    ensureBase(conceptId)
+    const prev = next.get(conceptId)!
+    next.set(conceptId, {
+      normalize: ops.normalize ?? prev.normalize,
+      cast: ops.cast ?? prev.cast,
+      required: false, // 必填只走 requiredByConcept，避免概念级误伤
+      unique: false,
+      unique_fields: null,
+      accepted_values: ops.accepted_values ?? prev.accepted_values,
+      redact: ops.redact || prev.redact,
+    })
   }
+
+  const markUniqueField = (conceptId: string, fieldId: string) => {
+    if (!boundSet.has(conceptId)) return
+    ensureBase(conceptId)
+    if (!uniqueByConcept.has(conceptId)) uniqueByConcept.set(conceptId, new Set())
+    uniqueByConcept.get(conceptId)!.add(fieldId)
+    const prev = next.get(conceptId)!
+    next.set(conceptId, {
+      ...prev,
+      normalize: prev.normalize ?? "trim",
+    })
+  }
+
+  const markRequiredField = (conceptId: string, fieldId: string) => {
+    if (!boundSet.has(conceptId)) return
+    ensureBase(conceptId)
+    if (!requiredByConcept.has(conceptId)) requiredByConcept.set(conceptId, new Set())
+    requiredByConcept.get(conceptId)!.add(fieldId)
+    const prev = next.get(conceptId)!
+    next.set(conceptId, {
+      ...prev,
+      normalize: prev.normalize ?? "trim",
+    })
+  }
+
+  // 通配 * 不再展开到全部概念（否则过程页刷出上百步「去空格」）。
+  // 仅作为「显式字段规则」的默认去空格；标准包另有全表兜底。
+  const starNormalize =
+    pack.items.find(
+      (i) =>
+        i.target.kind === "concept_label" &&
+        i.target.value === "*" &&
+        i.ops.normalize,
+    )?.ops.normalize ?? null
+
   for (const item of pack.items) {
-    let conceptId: string | undefined
     if (item.target.kind === "field_name") {
-      conceptId = byField.get(item.target.value)
+      const conceptId = fields.resolve(item.target.value)
+      const fieldId = fieldIdByName.get(item.target.value.toLowerCase())
+      if (!conceptId || !fieldId) continue
+      markActiveField(conceptId, fieldId)
+      mergeOps(conceptId, {
+        ...item.ops,
+        normalize: item.ops.normalize ?? starNormalize,
+        required: false,
+        unique: false,
+      })
+      if (item.ops.required) markRequiredField(conceptId, fieldId)
+      if (item.ops.unique) markUniqueField(conceptId, fieldId)
     } else if (item.target.kind === "concept_id") {
-      conceptId = item.target.value
-    } else if (
-      item.target.kind === "concept_label" &&
-      item.target.value !== "*"
-    ) {
-      continue
-    } else {
-      continue
+      const conceptId = item.target.value
+      if (!boundSet.has(conceptId)) continue
+      mergeOps(conceptId, {
+        ...item.ops,
+        normalize: item.ops.normalize ?? starNormalize,
+        required: false,
+        unique: false,
+      })
+      const bound = promote.bindings.filter((b) => b.concept_id === conceptId)
+      // 概念级必填/唯一：仅当该概念只有 1 个绑定字段时启用
+      if (bound.length === 1) {
+        markActiveField(conceptId, bound[0]!.field_id)
+        if (item.ops.required) markRequiredField(conceptId, bound[0]!.field_id)
+        if (item.ops.unique) markUniqueField(conceptId, bound[0]!.field_id)
+      }
     }
-    if (conceptId) applyOps(conceptId, item.ops)
   }
+
+  // 标准包：已审核字段统一去空格 + 主键/性别专项（这才需要「全表」步骤）
+  if (pack.id === STANDARD_CLEAN_PACK_ID) {
+    for (const b of promote.bindings) {
+      markActiveField(b.concept_id, b.field_id)
+      mergeOps(b.concept_id, {
+        normalize: "trim",
+        cast: null,
+        required: false,
+        unique: false,
+        accepted_values: null,
+        redact: false,
+      })
+      const isId =
+        STANDARD_ID_FIELDS.some(
+          (f) => f.toLowerCase() === b.field_name.toLowerCase(),
+        ) || looksLikeIdField(b.field_name)
+      if (isId) {
+        markRequiredField(b.concept_id, b.field_id)
+        markUniqueField(b.concept_id, b.field_id)
+      }
+      if (
+        STANDARD_GENDER_FIELDS.some(
+          (f) => f.toLowerCase() === b.field_name.toLowerCase(),
+        ) ||
+        looksLikeGenderField(b.field_name)
+      ) {
+        mergeOps(b.concept_id, {
+          normalize: "trim",
+          cast: null,
+          required: false,
+          unique: false,
+          accepted_values: [...STANDARD_GENDER_VALUES],
+          redact: false,
+        })
+      }
+    }
+  }
+
   return [...next.entries()]
     .filter(([cid]) => boundSet.has(cid))
-    .map(([concept_id, ops]) => ({
-      concept_id,
-      normalize: ops.normalize === "trim" ? "trim" : null,
-      cast: ops.cast,
-      required: ops.required,
-      redact: ops.redact,
-    }))
-    .filter((p) => p.normalize || p.cast || p.required || p.redact)
+    .map(([concept_id, ops]) => {
+      const ufields = uniqueByConcept.get(concept_id)
+      const rfields = requiredByConcept.get(concept_id)
+      const afields = activeByConcept.get(concept_id)
+      return {
+        concept_id,
+        ...ops,
+        required: Boolean(rfields?.size),
+        required_fields: rfields?.size ? [...rfields] : null,
+        unique: Boolean(ufields?.size),
+        unique_fields: ufields?.size ? [...ufields] : null,
+        // 非标准包：限制在显式配置字段，过程步数 = 规则字段数
+        active_fields:
+          pack.id === STANDARD_CLEAN_PACK_ID
+            ? null
+            : afields?.size
+              ? [...afields]
+              : null,
+      }
+    })
+    .filter((p) => hasOps(p) || p.unique)
 }
 
 function Planner({
@@ -255,9 +449,32 @@ function Planner({
           "规则包与已确认字段对不上。请在规则库用字段名配置处理，或先确认对应字段。",
         )
       }
+      const boundNames = promote.bindings.map((b) => b.field_name)
+      const hitId = boundNames.filter(
+        (n) =>
+          STANDARD_ID_FIELDS.some((f) => f.toLowerCase() === n.toLowerCase()) ||
+          looksLikeIdField(n),
+      )
+      const hitGender = boundNames.filter(
+        (n) =>
+          STANDARD_GENDER_FIELDS.some(
+            (f) => f.toLowerCase() === n.toLowerCase(),
+          ) || looksLikeGenderField(n),
+      )
+      if (pack.id === STANDARD_CLEAN_PACK_ID && !hitId.length && !hitGender.length) {
+        setStatus(
+          `仅对已审核的 ${boundNames.length} 个字段去空格。主键/性别未在审核映射中，不会隔离行。请先确认 patient_sn、gender 等字段。`,
+        )
+      } else if (pack.id === STANDARD_CLEAN_PACK_ID) {
+        setStatus(
+          `已命中主键 [${hitId.join(", ") || "无"}] · 性别 [${hitGender.join(", ") || "无"}]，共 ${policies.length} 个概念`,
+        )
+      }
 
       setPhase("compile")
-      setStatus(`编译计划（${policies.length} 个概念）…`)
+      if (pack.id !== STANDARD_CLEAN_PACK_ID) {
+        setStatus(`编译计划（${policies.length} 个概念）…`)
+      }
       const policyBody = {
         ontology_id: promote.ontology_id,
         ontology_version: promote.ontology_version,
@@ -308,7 +525,7 @@ function Planner({
     mutationFn: async (jobId: string) =>
       downloadArtifact(
         base + "/gir-v2/jobs/" + encodeURIComponent(jobId) + "/download",
-        `processed-${jobId.slice(0, 8)}.parquet`,
+        `processed-${jobId.slice(0, 8)}.csv`,
       ),
   })
 
@@ -353,7 +570,13 @@ function Planner({
 
         {pack && (
           <p className="text-sm text-muted-foreground">
-            当前规则：{pack.name} · v{pack.version} · {pack.items.length} 条
+            当前规则：{pack.name} · v{pack.version} · 字段处理{" "}
+            {pack.items.filter((i) => i.target.kind === "field_name").length} ·
+            概念/通配{" "}
+            {
+              pack.items.filter((i) => i.target.kind !== "field_name").length
+            }{" "}
+            （执行时会合并生效）
           </p>
         )}
 
@@ -418,7 +641,7 @@ function Planner({
               disabled={download.isPending}
               onClick={() => download.mutate(latestDone.id)}
             >
-              {download.isPending ? "下载中…" : "下载 Parquet"}
+              {download.isPending ? "下载中…" : "下载 CSV"}
             </Button>
             <Button asChild variant="outline">
               <Link to="/exports" state={{ jobId: latestDone.id }}>

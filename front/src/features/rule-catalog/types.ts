@@ -4,6 +4,9 @@ export type RuleOps = {
   normalize: "trim" | null
   cast: "integer" | "decimal" | "date" | "string" | null
   required: boolean
+  unique: boolean
+  /** 取值白名单；空表示不启用 */
+  accepted_values: string[] | null
   redact: boolean
 }
 
@@ -71,13 +74,22 @@ export const QUALITY_DIM_LABEL: Record<QualityDimKey, string> = {
 }
 
 export function emptyRuleOps(): RuleOps {
-  return { normalize: null, cast: null, required: false, redact: false }
+  return {
+    normalize: null,
+    cast: null,
+    required: false,
+    unique: false,
+    accepted_values: null,
+    redact: false,
+  }
 }
 
 export function describeRuleOps(ops: RuleOps): string {
   const parts: string[] = []
   if (ops.normalize) parts.push("去空格")
   if (ops.required) parts.push("必填")
+  if (ops.unique) parts.push("唯一")
+  if (ops.accepted_values?.length) parts.push(`值域 ${ops.accepted_values.length}`)
   if (ops.redact) parts.push("遮盖")
   if (ops.cast) parts.push(`转 ${ops.cast}`)
   return parts.length ? parts.join(" · ") : "无处理"

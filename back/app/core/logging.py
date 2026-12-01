@@ -222,6 +222,14 @@ def sanitize_log_record(
 # 05. 标准 logging 适配器
 # ============================================================
 
+# 本仓库自有 logger：允许转发经脱敏后的消息正文。
+# uvicorn/sqlalchemy 等仍只记占位，避免泄漏 SQL/请求体。
+FIRST_PARTY_LOG_PREFIXES = (
+    "odge.",
+    "app.",
+)
+
+
 class InterceptHandler(logging.Handler):
     """
     将 Python 标准 logging 日志转发给 Loguru。
@@ -252,12 +260,26 @@ class InterceptHandler(logging.Handler):
                 record.exc_info[0].__name__
             )
 
-        # 第三方日志默认不转发原始消息，
-        # 避免 SQL、请求参数等敏感信息泄漏。
-        logger.bind(**context).log(
-            level,
-            "Third-party log event",
+        first_party = any(
+            record.name == prefix.rstrip(".")
+            or record.name.startswith(prefix)
+            for prefix in FIRST_PARTY_LOG_PREFIXES
         )
+
+        if first_party:
+            try:
+                raw = record.getMessage()
+            except Exception:
+                raw = ""
+            message = redact_sensitive_text(
+                (raw or "").replace("\n", " ")[:500]
+            ) or "(empty)"
+        else:
+            # 第三方日志默认不转发原始消息，
+            # 避免 SQL、请求参数等敏感信息泄漏。
+            message = "Third-party log event"
+
+        logger.bind(**context).log(level, message)
 
 
 # ============================================================
