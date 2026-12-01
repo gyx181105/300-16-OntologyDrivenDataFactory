@@ -1,3 +1,4 @@
+import { SemanticProduction } from "./SemanticProduction"
 import { OntologyWorkbench, type EditPayload } from "./OntologyWorkbench"
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -133,7 +134,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
     mutationFn:async(value:EditPayload)=>(await apiClient.put<SavedDraft>(
       "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/table-ontology/draft",
       {...value,updated_at:savedDraft?.updated_at})).data,
-    onSuccess:(saved)=>{queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved);setJobId(null);setDirty(false)}
+    onSuccess:(saved)=>{queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved);setJobId(null);setDirty(false);void queryClient.invalidateQueries({queryKey:["semantic-production",projectId,datasetId]})}
   })
   const fromSaved=!jobResult&&!!savedDraft?.result
   const stages=job?.stages?.length?job.stages:FALLBACK_STAGES
@@ -147,6 +148,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
     if(job?.status==="succeeded"){
       void queryClient.invalidateQueries({queryKey:["table-ontology-draft",projectId,datasetId]})
       setProgressOpen(false)
+      void queryClient.invalidateQueries({queryKey:["semantic-production",projectId,datasetId]})
     }
   },[job?.status,projectId,datasetId,queryClient])
 
@@ -289,5 +291,6 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
         />
       ):null}
     </>}
+    {savedDraft&&!savedDraft.stale&&!busy&&!dirty&&<SemanticProduction projectId={projectId} datasetId={datasetId}/>}
   </section>
 }
