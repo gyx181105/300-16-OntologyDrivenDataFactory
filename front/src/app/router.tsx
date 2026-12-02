@@ -1,7 +1,6 @@
 import { EvaluationPage } from "@/features/evaluation/EvaluationPage"
 import { JobsPage, ReviewsPage, QualityPage } from "@/features/governance/OperationsPages"
 import { LineagePage } from "@/features/lineage/LineagePage"
-import { ProductionPage } from "@/features/dashboard/ProductionPage"
 import { LearningPage } from "@/features/evolution/LearningPage"
 import { CognitivePage } from "@/features/semantics/CognitivePage"
 import { AssetPage } from "@/features/assets/AssetPage"
@@ -14,6 +13,7 @@ import { EvolutionPage } from "@/features/evolution/EvolutionPage"
 import {
       createBrowserRouter,
       Link,
+      Navigate,
       type RouteObject,
     } from "react-router-dom"
     
@@ -144,14 +144,22 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         id: "dashboard",
         path: "/",
         title: "工作台",
-        titleEn: "Overview",
-        description: "全局工作空间与数据治理概览",
+        titleEn: "Workspace",
+        description: "数据生产进度与业务阶段入口",
         group: "workspace",
         icon: LayoutDashboard,
-        status: "planned",
+        status: "available",
       },
       {
-        id: "production", path: "/production", title: "数据生产工作台", titleEn: "Production Workspace", description: "统一业务流程入口", group: "workspace", icon: Workflow, status: "available",
+        id: "production",
+        path: "/production",
+        title: "数据生产工作台",
+        titleEn: "Production Workspace",
+        description: "已合并至工作台，保留重定向",
+        group: "workspace",
+        icon: Workflow,
+        status: "available",
+        hidden: true,
       },
       {
         id: "projects",
@@ -523,7 +531,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
 
     function routeElement(route: AppRoute) {
       switch (route.id) {
-        case "production": return <ProductionPage />
+        case "production": return <Navigate to="/" replace />
         case "dashboard": return <DashboardPage />
         case "projects": return <ProjectsPage />
         case "datasets": return <DatasetsPage />

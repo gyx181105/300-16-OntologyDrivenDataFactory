@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { WorkspaceLayout } from "@/layouts/WorkspaceLayout"
@@ -6,20 +6,12 @@ import { DatasetSelector } from "@/features/metadata/DatasetSelector"
 import { apiClient } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { GirV2ResultMetrics } from "./GirV2Result"
-import {
-  GirV2ExecutionProgressPanel,
-  GirV2RunPhases,
-  type RunPhase,
-} from "./GirV2ExecutionProgress"
-import { GirQualityReport } from "./GirQualityReport"
-import { downloadArtifact } from "./downloadArtifact"
+import { GirV2RunPhases, type RunPhase } from "./GirV2ExecutionProgress"
+import { GovernanceResultHub } from "./GovernanceResultHub"
 import { type Policy, type PolicyOps } from "./policy-model"
 import {
   listRulePacks,
-  STANDARD_CLEAN_PACK_ID,
-  STANDARD_GENDER_FIELDS,
-  STANDARD_GENDER_VALUES,
-  STANDARD_ID_FIELDS,
+  GENERAL_CLEAN_PACK_ID,
 } from "@/features/rule-catalog/store"
 import type { RulePack } from "@/features/rule-catalog/types"
 
@@ -177,28 +169,6 @@ function fieldLookup(bindings: PromoteResult["bindings"]) {
   }
 }
 
-function looksLikeIdField(name: string) {
-  const n = name.toLowerCase()
-  // 只认患者/住院标识；勿把 icd10_code、exam_id、name 等当成主键
-  return (
-    n === "id" ||
-    n === "patient_sn" ||
-    n === "patient_id" ||
-    n === "pat_no" ||
-    n.endsWith("patient_sn") ||
-    n.endsWith("patient_id") ||
-    n.includes("inpatient_no") ||
-    name.includes("患者ID") ||
-    name.includes("患者编号") ||
-    name.includes("住院号")
-  )
-}
-
-function looksLikeGenderField(name: string) {
-  const n = name.toLowerCase()
-  return n.includes("gender") || n.includes("sex") || name.includes("性别")
-}
-
 function policiesFromPack(pack: RulePack, promote: PromoteResult): Policy[] {
   const fields = fieldLookup(promote.bindings)
   // 不吃 promote.policies 里的默认必填——否则规则包怎么改都会被「全概念 required」盖住
@@ -270,8 +240,7 @@ function policiesFromPack(pack: RulePack, promote: PromoteResult): Policy[] {
     })
   }
 
-  // 通配 * 不再展开到全部概念（否则过程页刷出上百步「去空格」）。
-  // 仅作为「显式字段规则」的默认去空格；标准包另有全表兜底。
+  // 通配 * 仅给「显式配置的字段」补默认去空格，绝不扫全表。
   const starNormalize =
     pack.items.find(
       (i) =>
@@ -313,44 +282,6 @@ function policiesFromPack(pack: RulePack, promote: PromoteResult): Policy[] {
     }
   }
 
-  // 标准包：已审核字段统一去空格 + 主键/性别专项（这才需要「全表」步骤）
-  if (pack.id === STANDARD_CLEAN_PACK_ID) {
-    for (const b of promote.bindings) {
-      markActiveField(b.concept_id, b.field_id)
-      mergeOps(b.concept_id, {
-        normalize: "trim",
-        cast: null,
-        required: false,
-        unique: false,
-        accepted_values: null,
-        redact: false,
-      })
-      const isId =
-        STANDARD_ID_FIELDS.some(
-          (f) => f.toLowerCase() === b.field_name.toLowerCase(),
-        ) || looksLikeIdField(b.field_name)
-      if (isId) {
-        markRequiredField(b.concept_id, b.field_id)
-        markUniqueField(b.concept_id, b.field_id)
-      }
-      if (
-        STANDARD_GENDER_FIELDS.some(
-          (f) => f.toLowerCase() === b.field_name.toLowerCase(),
-        ) ||
-        looksLikeGenderField(b.field_name)
-      ) {
-        mergeOps(b.concept_id, {
-          normalize: "trim",
-          cast: null,
-          required: false,
-          unique: false,
-          accepted_values: [...STANDARD_GENDER_VALUES],
-          redact: false,
-        })
-      }
-    }
-  }
-
   return [...next.entries()]
     .filter(([cid]) => boundSet.has(cid))
     .map(([concept_id, ops]) => {
@@ -364,16 +295,11 @@ function policiesFromPack(pack: RulePack, promote: PromoteResult): Policy[] {
         required_fields: rfields?.size ? [...rfields] : null,
         unique: Boolean(ufields?.size),
         unique_fields: ufields?.size ? [...ufields] : null,
-        // 非标准包：限制在显式配置字段，过程步数 = 规则字段数
-        active_fields:
-          pack.id === STANDARD_CLEAN_PACK_ID
-            ? null
-            : afields?.size
-              ? [...afields]
-              : null,
+        // 只跑规则包里显式点到的字段
+        active_fields: afields?.size ? [...afields] : [],
       }
     })
-    .filter((p) => hasOps(p) || p.unique)
+    .filter((p) => (hasOps(p) || p.unique) && (p.active_fields?.length ?? 0) > 0)
 }
 
 function Planner({
@@ -392,14 +318,18 @@ function Planner({
   const packs = listRulePacks()
   const [packId, setPackId] = useState(
     () =>
-      packs.find((p) => p.id === STANDARD_CLEAN_PACK_ID)?.id ??
+      packs.find((p) => p.id === GENERAL_CLEAN_PACK_ID)?.id ??
       packs[0]?.id ??
       "",
   )
   const [status, setStatus] = useState("")
   const [phase, setPhase] = useState<RunPhase>("idle")
-  const [resultJobId, setResultJobId] = useState("")
-  const [resultTab, setResultTab] = useState<"quality" | "process">("quality")
+  const location = useLocation()
+  const handedOffJob =
+    typeof (location.state as { jobId?: string } | null)?.jobId === "string"
+      ? (location.state as { jobId: string }).jobId
+      : ""
+  const [resultJobId, setResultJobId] = useState(handedOffJob)
 
   const pack = packs.find((p) => p.id === packId) ?? null
 
@@ -449,32 +379,10 @@ function Planner({
           "规则包与已确认字段对不上。请在规则库用字段名配置处理，或先确认对应字段。",
         )
       }
-      const boundNames = promote.bindings.map((b) => b.field_name)
-      const hitId = boundNames.filter(
-        (n) =>
-          STANDARD_ID_FIELDS.some((f) => f.toLowerCase() === n.toLowerCase()) ||
-          looksLikeIdField(n),
-      )
-      const hitGender = boundNames.filter(
-        (n) =>
-          STANDARD_GENDER_FIELDS.some(
-            (f) => f.toLowerCase() === n.toLowerCase(),
-          ) || looksLikeGenderField(n),
-      )
-      if (pack.id === STANDARD_CLEAN_PACK_ID && !hitId.length && !hitGender.length) {
-        setStatus(
-          `仅对已审核的 ${boundNames.length} 个字段去空格。主键/性别未在审核映射中，不会隔离行。请先确认 patient_sn、gender 等字段。`,
-        )
-      } else if (pack.id === STANDARD_CLEAN_PACK_ID) {
-        setStatus(
-          `已命中主键 [${hitId.join(", ") || "无"}] · 性别 [${hitGender.join(", ") || "无"}]，共 ${policies.length} 个概念`,
-        )
-      }
-
       setPhase("compile")
-      if (pack.id !== STANDARD_CLEAN_PACK_ID) {
-        setStatus(`编译计划（${policies.length} 个概念）…`)
-      }
+      setStatus(
+        `编译计划（规则命中 ${policies.length} 个概念，仅执行包内显式字段）…`,
+      )
       const policyBody = {
         ontology_id: promote.ontology_id,
         ontology_version: promote.ontology_version,
@@ -521,15 +429,7 @@ function Planner({
     },
   })
 
-  const download = useMutation({
-    mutationFn: async (jobId: string) =>
-      downloadArtifact(
-        base + "/gir-v2/jobs/" + encodeURIComponent(jobId) + "/download",
-        `processed-${jobId.slice(0, 8)}.csv`,
-      ),
-  })
-
-  const busy = run.isPending || download.isPending
+  const busy = run.isPending
 
   return (
     <div className="space-y-5">
@@ -572,11 +472,7 @@ function Planner({
           <p className="text-sm text-muted-foreground">
             当前规则：{pack.name} · v{pack.version} · 字段处理{" "}
             {pack.items.filter((i) => i.target.kind === "field_name").length} ·
-            概念/通配{" "}
-            {
-              pack.items.filter((i) => i.target.kind !== "field_name").length
-            }{" "}
-            （执行时会合并生效）
+            （只执行包内显式配置的字段）
           </p>
         )}
 
@@ -622,56 +518,14 @@ function Planner({
       </section>
 
       {latestDone && (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={resultTab === "quality" ? "default" : "outline"}
-              onClick={() => setResultTab("quality")}
-            >
-              清洗质量
-            </Button>
-            <Button
-              variant={resultTab === "process" ? "default" : "outline"}
-              onClick={() => setResultTab("process")}
-            >
-              清洗过程
-            </Button>
-            <Button
-              variant="outline"
-              disabled={download.isPending}
-              onClick={() => download.mutate(latestDone.id)}
-            >
-              {download.isPending ? "下载中…" : "下载 CSV"}
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/exports" state={{ jobId: latestDone.id }}>
-                注册资产
-              </Link>
-            </Button>
-          </div>
-          {download.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {download.error.message}
-            </p>
-          )}
-          {resultTab === "quality" ? (
-            <GirQualityReport
-              base={base}
-              jobId={latestDone.id}
-              datasetId={datasetId}
-              nodes={latestDone.preview.dag.nodes}
-              columns={latestDone.preview.columns}
-              pack={pack}
-            />
-          ) : (
-            <GirV2ExecutionProgressPanel
-              base={base}
-              jobId={latestDone.id}
-              steps={latestDone.preview.dag.nodes}
-              columns={latestDone.preview.columns}
-            />
-          )}
-        </section>
+        <GovernanceResultHub
+          base={base}
+          jobId={latestDone.id}
+          datasetId={datasetId}
+          nodes={latestDone.preview.dag.nodes}
+          columns={latestDone.preview.columns}
+          pack={pack}
+        />
       )}
     </div>
   )

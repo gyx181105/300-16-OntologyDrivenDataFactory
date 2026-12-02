@@ -26,6 +26,7 @@ export function RulePackListPage() {
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
+  const [version, setVersion] = useState("0.1.0")
   const [error, setError] = useState("")
 
   const refresh = () => setTick((n) => n + 1)
@@ -33,6 +34,7 @@ export function RulePackListPage() {
   const resetForm = () => {
     setName("")
     setDescription("")
+    setVersion("0.1.0")
     setError("")
     setCreating(false)
   }
@@ -42,7 +44,11 @@ export function RulePackListPage() {
       setError("请填写规则名称")
       return
     }
-    createRulePack({ name, description })
+    if (!version.trim()) {
+      setError("请填写版本号")
+      return
+    }
+    createRulePack({ name, description, version })
     resetForm()
     refresh()
   }
@@ -94,6 +100,18 @@ export function RulePackListPage() {
                 value={description}
                 maxLength={200}
                 onChange={(e) => setDescription(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") create()
+                  if (e.key === "Escape") resetForm()
+                }}
+              />
+              <Input
+                className="w-[120px]"
+                aria-label="版本号"
+                placeholder="版本号"
+                value={version}
+                maxLength={32}
+                onChange={(e) => setVersion(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") create()
                   if (e.key === "Escape") resetForm()

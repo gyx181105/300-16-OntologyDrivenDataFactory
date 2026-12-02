@@ -109,19 +109,13 @@ function hydratePolicies(pack: RulePack, fields: FieldRow[]): Record<string, Fie
   const byName = new Map(fields.map((f) => [f.name, f.field_id]))
   const byId = new Map(fields.map((f) => [f.field_id, f.field_id]))
   const next: Record<string, FieldPolicy> = {}
-  // 通配 * 先作为基线
-  for (const item of pack.items) {
-    if (item.target.kind !== "concept_label" || item.target.value !== "*") continue
-    const policy = policyFromOps(item.ops)
-    if (!isActive(policy)) continue
-    for (const f of fields) next[f.field_id] = policy
-  }
   for (const item of pack.items) {
     let fieldId: string | undefined
     if (item.target.kind === "field_name") fieldId = byName.get(item.target.value)
     else if (item.target.kind === "concept_id") {
       fieldId = fields.find((f) => f.concept_id === item.target.value)?.field_id
     } else if (item.target.kind === "concept_label") {
+      // 通配 * 已废弃，不再铺到全表
       if (item.target.value === "*") continue
       fieldId = fields.find((f) => f.concept_label === item.target.value)?.field_id
     }
@@ -312,10 +306,12 @@ function LibraryEditor({
   packId,
   projectId,
   datasetId,
+  onPackMetaChange,
 }: {
   packId: string
   projectId: string
   datasetId: string
+  onPackMetaChange?: () => void
 }) {
   const [tick, setTick] = useState(0)
   const pack = useMemo(() => getRulePack(packId), [packId, tick])
@@ -324,6 +320,10 @@ function LibraryEditor({
   const [source, setSource] = useState<"draft" | "alignment" | null>(null)
   const [search, setSearch] = useState("")
   const [message, setMessage] = useState("")
+  const [versionDraft, setVersionDraft] = useState(() => pack?.version ?? "0.1.0")
+  useEffect(() => {
+    if (pack) setVersionDraft(pack.version)
+  }, [pack?.version, packId])
 
   const load = useMutation({
     mutationFn: async () => {
@@ -447,39 +447,80 @@ function LibraryEditor({
 
   const clearAll = () => setPolicies({})
 
-  const save = () => {
-    const fieldItems = buildItems(fields, policies)
-    // 保留质量维度等非字段级条目，避免保存字段处理时冲掉标准规则
-    const preserved = pack.items.filter((i) => i.target.kind !== "field_name")
-    const items = [...preserved, ...fieldItems]
-    saveRulePack({ ...pack, items })
-    setTick((n) => n + 1)
-    setMessage(`已保存 ${fieldItems.length} 条字段处理规则到规则库`)
-  }
-
   const qualityItems = pack.items.filter((i) => i.quality)
   const fieldItemsOnly = pack.items.filter((i) => i.target.kind === "field_name")
   const conceptItems = pack.items.filter((i) => i.target.kind !== "field_name")
 
+  const save = () => {
+    const version = versionDraft.trim()
+    if (!version) {
+      setMessage("版本号不能为空")
+      return
+    }
+    if (fields.length > 0 && activeCount < 1) {
+      setMessage("请至少勾选一个字段后再保存")
+      return
+    }
+    let items = pack.items
+    let detail = `版本 ${version}`
+    if (fields.length > 0) {
+      const fieldItems = buildItems(fields, policies)
+      const preserved = pack.items.filter((i) => i.target.kind !== "field_name")
+      items = [...preserved, ...fieldItems]
+      detail = `版本 ${version} · ${fieldItems.length} 条字段处理`
+    }
+    saveRulePack({ ...pack, version, items })
+    setTick((n) => n + 1)
+    onPackMetaChange?.()
+    setMessage(`已保存：${detail}`)
+  }
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="outline" size="sm">
           <Link to="/rules">← 治理规则列表</Link>
         </Button>
-        <p className="text-xs text-muted-foreground">
-          本包共 {pack.items.length} 条：字段处理 {fieldItemsOnly.length} ·
-          概念/通配 {conceptItems.length}（治理页会合并执行）
-        </p>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <p className="text-xs text-muted-foreground">
+            本包 {pack.items.length} 条
+            {fields.length > 0
+              ? ` · 已勾选 ${activeCount}/${fields.length}`
+              : ""}
+          </p>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-xs text-muted-foreground">版本</span>
+            <input
+              aria-label="规则包版本号"
+              className="w-[110px] rounded border bg-background px-2 py-1.5 text-sm tabular-nums"
+              value={versionDraft}
+              maxLength={32}
+              placeholder="1.0.0"
+              onChange={(e) => setVersionDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") save()
+              }}
+            />
+          </label>
+          <Button
+            size="sm"
+            onClick={save}
+            disabled={
+              !versionDraft.trim() ||
+              (fields.length > 0 && activeCount < 1)
+            }
+          >
+            保存
+          </Button>
+        </div>
       </div>
 
       {conceptItems.length > 0 && (
         <section className="rounded-md border p-4 space-y-3">
           <div>
-            <h2 className="font-medium">概念 / 通配规则（随包内置）</h2>
+            <h2 className="font-medium">概念规则</h2>
             <p className="text-xs text-muted-foreground mt-1">
-              通配 * 只会给「下方已勾选字段」补默认去空格，不会对全表每个字段建步骤。
-              清洗过程条数应与字段处理数一致（标准清洗包除外，它会扫已审核字段）。
+              按概念 ID / 标签匹配的规则；清洗过程只包含下方已配置字段。
             </p>
           </div>
           <ul className="grid gap-2 sm:grid-cols-2">
@@ -568,38 +609,23 @@ function LibraryEditor({
           )}
 
           {fields.length > 0 && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>
-                  已勾选处理 {activeCount} / {fields.length} 个字段
-                </span>
-                <Button onClick={save} disabled={activeCount < 1}>
-                  保存到规则库
-                </Button>
-              </div>
-              <RuleTable
-                emptyText="无匹配字段"
-                rows={visible.map((f) => {
-                  const p = policies[f.field_id] ?? emptyPolicy()
-                  return {
-                    key: f.field_id,
-                    fieldName: f.name,
-                    fieldMeta: `${f.physical_type}${
-                      f.business_name ? ` · ${f.business_name}` : ""
-                    }`,
-                    concept: f.concept_label || f.concept_id || "未映射",
-                    policy: p,
-                    trimDisabled: f.physical_type !== "string",
-                    onChange: (patch) => setField(f.field_id, patch),
-                  }
-                })}
-              />
-              <div className="flex justify-end">
-                <Button onClick={save} disabled={activeCount < 1}>
-                  保存到规则库（{activeCount}）
-                </Button>
-              </div>
-            </>
+            <RuleTable
+              emptyText="无匹配字段"
+              rows={visible.map((f) => {
+                const p = policies[f.field_id] ?? emptyPolicy()
+                return {
+                  key: f.field_id,
+                  fieldName: f.name,
+                  fieldMeta: `${f.physical_type}${
+                    f.business_name ? ` · ${f.business_name}` : ""
+                  }`,
+                  concept: f.concept_label || f.concept_id || "未映射",
+                  policy: p,
+                  trimDisabled: f.physical_type !== "string",
+                  onChange: (patch) => setField(f.field_id, patch),
+                }
+              })}
+            />
           )}
         </section>
       )}
@@ -610,7 +636,7 @@ function LibraryEditor({
             <span>
               已保存字段处理 {fieldItemsOnly.length} 条
               {conceptItems.length
-                ? `（另有概念/通配 ${conceptItems.length} 条，见上方）`
+                ? `（另有概念项 ${conceptItems.length} 条，见上方）`
                 : ""}
             </span>
             <Button onClick={() => load.mutate()} disabled={load.isPending}>
@@ -663,12 +689,15 @@ function LibraryEditor({
 
 export function RuleLibraryPage() {
   const { packId = "" } = useParams()
-  const pack = getRulePack(packId)
+  const [titleTick, setTitleTick] = useState(0)
+  const pack = useMemo(
+    () => getRulePack(packId),
+    [packId, titleTick],
+  )
 
   return (
     <WorkspaceLayout
       title={pack ? `规则 · ${pack.name} · v${pack.version}` : "规则库"}
-    
     >
       {!pack ? (
         <div className="rounded-md border p-6 space-y-3">
@@ -685,6 +714,7 @@ export function RuleLibraryPage() {
               packId={packId}
               projectId={projectId}
               datasetId={datasetId}
+              onPackMetaChange={() => setTitleTick((n) => n + 1)}
             />
           )}
         </DatasetSelector>

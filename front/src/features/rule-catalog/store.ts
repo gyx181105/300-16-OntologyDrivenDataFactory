@@ -7,6 +7,7 @@ import {
 
 const STORAGE_KEY = "odge.governance.rule-packs.v1"
 export const STANDARD_CLEAN_PACK_ID = "pack-standard-clean"
+export const GENERAL_CLEAN_PACK_ID = "pack-general-clean"
 
 function nowIso() {
   return new Date().toISOString()
@@ -32,15 +33,6 @@ function ruleItem(input: {
         : undefined,
     note: input.note,
   }
-}
-
-const trimOnly = {
-  normalize: "trim" as const,
-  cast: null,
-  required: false,
-  unique: false,
-  accepted_values: null,
-  redact: false,
 }
 
 const trimRequiredUnique = {
@@ -75,25 +67,16 @@ export const STANDARD_GENDER_FIELDS = [
 
 export const STANDARD_GENDER_VALUES = ["男", "女", "M", "F", "m", "f"] as const
 
-/** 清洗标准规则：常见可执行配置（全表去空格；主键必填+唯一；性别值域） */
+/** 清洗标准规则：仅含显式字段模板（主键/性别），不再全表去空格。 */
 export function standardCleanPack(): RulePack {
   return {
     id: STANDARD_CLEAN_PACK_ID,
     name: "清洗标准规则",
     description:
-      "常见清洗：已审核字段去空格；主键类必填+唯一；性别值域。仅作用于已确认映射的字段。",
-    version: "2.2.0",
+      "示例模板：仅对规则里写出的主键/性别字段名生效；可在规则库增删改，不会扫全表。",
+    version: "2.3.0",
     updated_at: nowIso(),
     items: [
-      ruleItem({
-        id: "ri-std-all-trim",
-        name: "全字段 · 去空格",
-        target: { kind: "concept_label", value: "*" },
-        ops: trimOnly,
-        dim: "completeness",
-        test_type: "not_null",
-        note: "所有已映射字段只去首尾空格，不因空值整行隔离。",
-      }),
       ...STANDARD_ID_FIELDS.map((field) =>
         ruleItem({
           id: `ri-std-unique-${field}`,
@@ -127,32 +110,15 @@ export function standardCleanPack(): RulePack {
   }
 }
 
-const GENERAL_CLEAN_PACK_ID = "pack-general-clean"
-
 function generalCleanPack(): RulePack {
   return {
     id: GENERAL_CLEAN_PACK_ID,
     name: "通用清洗",
     description:
-      "只执行字段表里勾选的处理；通配 * 仅作为这些字段的默认去空格，不会扫全表。",
-    version: "0.3.0",
+      "只执行字段表里勾选的处理；需要去空格请在字段行勾选「去除首尾空白」。",
+    version: "0.4.0",
     updated_at: nowIso(),
-    items: [
-      {
-        id: "ri-default-text",
-        name: "字段默认去空格",
-        target: { kind: "concept_label", value: "*" },
-        ops: {
-          normalize: "trim",
-          cast: null,
-          required: false,
-          unique: false,
-          accepted_values: null,
-          redact: false,
-        },
-        note: "仅作用于下方已配置的字段（默认去空格），不会对未勾选字段建步骤。",
-      },
-    ],
+    items: [],
   }
 }
 
@@ -164,32 +130,33 @@ function ensureBuiltinPacks(packs: RulePack[]): RulePack[] {
   let next = [...packs]
   let changed = false
 
-  const std = standardCleanPack()
-  const stdIndex = next.findIndex((p) => p.id === STANDARD_CLEAN_PACK_ID)
-  if (stdIndex < 0) {
-    next = [std, ...next]
-    changed = true
-  } else if (next[stdIndex]!.version !== std.version) {
-    next[stdIndex] = std
+  // 版本号由用户维护；内置包仅在缺失时种子化，不做整包覆盖。
+  if (!next.some((p) => p.id === STANDARD_CLEAN_PACK_ID)) {
+    next = [standardCleanPack(), ...next]
     changed = true
   }
 
-  const general = generalCleanPack()
   const generalIndex = next.findIndex((p) => p.id === GENERAL_CLEAN_PACK_ID)
   if (generalIndex < 0) {
-    next.push(general)
+    next.push(generalCleanPack())
     changed = true
-  } else if (next[generalIndex]!.version !== general.version) {
-    // 升级时保留用户已保存的字段级规则，只重置危险的概念/通配项
-    const keptFields = next[generalIndex]!.items.filter(
-      (i) => i.target.kind === "field_name",
+  } else {
+    // 一次性去掉历史通配 *，保留用户 version / 字段规则
+    const cur = next[generalIndex]!
+    const withoutStar = cur.items.filter(
+      (i) =>
+        !(i.target.kind === "concept_label" && i.target.value === "*"),
     )
-    next[generalIndex] = {
-      ...general,
-      items: [...general.items, ...keptFields],
-      updated_at: nowIso(),
+    if (withoutStar.length !== cur.items.length) {
+      next[generalIndex] = {
+        ...cur,
+        items: withoutStar,
+        description:
+          cur.description || generalCleanPack().description,
+        updated_at: nowIso(),
+      }
+      changed = true
     }
-    changed = true
   }
 
   if (changed) writeAll(next)
@@ -239,30 +206,16 @@ export function saveRulePack(pack: RulePack): RulePack {
 export function createRulePack(input: {
   name: string
   description?: string
+  version?: string
 }): RulePack {
+  const version = (input.version || "0.1.0").trim() || "0.1.0"
   const pack: RulePack = {
     id: `pack-${crypto.randomUUID().slice(0, 8)}`,
     name: input.name.trim(),
     description: (input.description || "").trim(),
-    version: "0.1.0",
+    version,
     updated_at: nowIso(),
-    items: [
-      {
-        id: `ri-${crypto.randomUUID().slice(0, 8)}`,
-        name: "默认处理",
-        target: { kind: "concept_label", value: "*" },
-        ops: {
-          normalize: "trim",
-          cast: null,
-          required: true,
-          unique: false,
-          accepted_values: null,
-          redact: false,
-        },
-        quality: { dim: "completeness", test_type: "not_null" },
-        note: "新建规则包的默认条目，可在规则库中修改。",
-      },
-    ],
+    items: [],
   }
   return saveRulePack(pack)
 }
