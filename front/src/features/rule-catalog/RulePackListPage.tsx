@@ -62,7 +62,6 @@ export function RulePackListPage() {
   return (
     <WorkspaceLayout
       title="治理规则"
-      description="规则列表与规则库。选数据后选用规则包即可治理。"
     >
       <section className="rounded-md border p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

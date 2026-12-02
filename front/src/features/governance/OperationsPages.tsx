@@ -5,7 +5,6 @@ import { WorkspaceLayout } from "@/layouts/WorkspaceLayout"
 import { DatasetSelector } from "@/features/metadata/DatasetSelector"
 import { apiClient } from "@/api/client"
 import { Button } from "@/components/ui/button"
-import { useProductionProgress } from "@/hooks/use-production-progress"
 import { GirQualityReport } from "./GirQualityReport"
 
 type JobPreview = {
@@ -27,16 +26,6 @@ type Job = {
   approval: { reviewer_id: string; approved_at: string } | null
 }
 
-type Feedback = {
-  feedback_id?: string
-  field_id: string
-  field_name: string
-  concept_id: string | null
-  decision: string
-  reviewer_id: string
-  reviewed_at: string
-  ontology_version: string
-}
 
 const statuses: Record<string, string> = {
   review_required: "待审批",
@@ -44,11 +33,6 @@ const statuses: Record<string, string> = {
   running: "执行中",
   validated: "已完成",
   failed: "失败",
-}
-const decisions: Record<string, string> = {
-  accept: "接受",
-  correct: "纠正",
-  reject: "拒绝",
 }
 
 const basePath = (p: string, d: string) =>
@@ -187,180 +171,6 @@ function Jobs({ base }: { base: string }) {
               </Link>
             </section>
           )}
-        </>
-      )}
-    </div>
-  )
-}
-
-function Reviews({
-  projectId,
-  datasetId,
-}: {
-  projectId: string
-  datasetId: string
-}) {
-  const base = basePath(projectId, datasetId)
-  const progress = useProductionProgress(projectId, datasetId)
-  const q = useQuery({
-    queryKey: ["review-history", base],
-    queryFn: async () =>
-      (await apiClient.get<Feedback[]>(base + "/feedback")).data,
-  })
-  const [filter, setFilter] = useState("all")
-  const [search, setSearch] = useState("")
-  const [page, setPage] = useState(0)
-  const rows =
-    q.data?.filter(
-      (r) =>
-        (filter === "all" || r.decision === filter) &&
-        [r.field_name, r.field_id, r.concept_id ?? ""]
-          .join(" ")
-          .toLowerCase()
-          .includes(search.toLowerCase()),
-    ) ?? []
-  const p = progress.data
-  const currentPage = Math.min(
-    page,
-    Math.max(0, Math.ceil(rows.length / 25) - 1),
-  )
-  return (
-    <div className="space-y-4">
-      {progress.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {progress.error.message}
-        </p>
-      ) : (
-        p && (
-          <section className="space-y-2 rounded-md border p-4">
-            <h2 className="font-medium">当前本体版本审核进度</h2>
-            <p className="text-xl tabular-nums">
-              {Object.keys(p.reviewed).length} / {p.total_fields}
-            </p>
-            <div className="h-2 overflow-hidden rounded bg-muted">
-              <div
-                className="h-full bg-emerald-600"
-                style={{
-                  width:
-                    (Object.keys(p.reviewed).length /
-                      Math.max(1, p.total_fields)) *
-                      100 +
-                    "%",
-                }}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              已映射 {p.mapped} 个字段，审核进度包含拒绝记录。
-            </p>
-          </section>
-        )
-      )}
-      <div className="flex flex-wrap gap-2">
-        <input
-          aria-label="搜索审核记录"
-          placeholder="字段或概念"
-          className="rounded border bg-background p-2 text-sm"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            setPage(0)
-          }}
-        />
-        <select
-          aria-label="审核决策"
-          className="rounded border bg-background p-2 text-sm"
-          value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value)
-            setPage(0)
-          }}
-        >
-          <option value="all">全部决策</option>
-          {Object.entries(decisions).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-        <Button
-          variant="outline"
-          onClick={() => {
-            void q.refetch()
-            void progress.refetch()
-          }}
-        >
-          刷新
-        </Button>
-        <Link className="self-center text-sm underline" to="/cognitive-v2">
-          继续语义审核 →
-        </Link>
-      </div>
-      {q.isError ? (
-        <p role="alert" className="text-destructive">
-          {q.error.message}
-        </p>
-      ) : q.isPending ? (
-        <p>加载审核历史…</p>
-      ) : (
-        <>
-          <p className="text-xs text-muted-foreground">
-            历史记录（含旧本体版本及重复审核） · 最近1000条 · 匹配 {rows.length}{" "}
-            条
-          </p>
-          <div className="overflow-auto rounded-md border">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr>
-                  {["字段", "决策", "概念", "本体版本", "审核人", "时间"].map(
-                    (t) => (
-                      <th key={t} className="p-3">
-                        {t}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {rows
-                  .slice(currentPage * 25, currentPage * 25 + 25)
-                  .map((r, i) => (
-                    <tr
-                      key={r.feedback_id ?? currentPage * 25 + i}
-                      className="border-t"
-                    >
-                      <td className="p-3">{r.field_name ?? r.field_id}</td>
-                      <td className="p-3">
-                        {decisions[r.decision] ?? r.decision}
-                      </td>
-                      <td className="p-3">{r.concept_id ?? "—"}</td>
-                      <td className="p-3">{r.ontology_version}</td>
-                      <td className="p-3">{r.reviewer_id}</td>
-                      <td className="p-3">{r.reviewed_at}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-            {!rows.length && (
-              <p className="p-4 text-sm">暂无匹配审核记录。</p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              disabled={!currentPage}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              上一页
-            </Button>
-            <span className="text-xs">第 {currentPage + 1} 页</span>
-            <Button
-              variant="outline"
-              disabled={(currentPage + 1) * 25 >= rows.length}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              下一页
-            </Button>
-          </div>
         </>
       )}
     </div>
@@ -520,18 +330,6 @@ export function JobsPage() {
   )
 }
 
-export function ReviewsPage() {
-  return (
-    <WorkspaceLayout
-      title="人工审核"
-      description="审核进度、历史决策与可信映射记录"
-    >
-      <DatasetSelector>
-        {(p, d) => <Reviews projectId={p} datasetId={d} />}
-      </DatasetSelector>
-    </WorkspaceLayout>
-  )
-}
 
 export function QualityPage() {
   return (

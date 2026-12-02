@@ -8,6 +8,27 @@ export type JourneyStep = {
   hint: string
 }
 
+export const productionSteps: JourneyStep[] = [
+  { path: "/datasets", title: "导入数据", hint: "上传 CSV 或选择已有数据集" },
+  { path: "/profiling", title: "数据画像", hint: "检查字段类型、缺失值与分布" },
+  {
+    path: "/cognitive-v2",
+    title: "识别与审核",
+    hint: "整表生成本体草案，审核字段映射与规则",
+  },
+  {
+    path: "/gir-v2",
+    title: "治理生产",
+    hint: "规则包驱动治理计划并执行",
+  },
+  { path: "/exports", title: "数据资产", hint: "登记治理产物，下载并回看来源" },
+  {
+    path: "/learning-factory",
+    title: "持续学习",
+    hint: "重新构建样本，检查知识回流并导出",
+  },
+]
+
 export const JOB_STATUS_LABEL: Record<string, string> = {
   review_required: "待审批",
   approved: "已审批",

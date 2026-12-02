@@ -1,5 +1,5 @@
 import { EvaluationPage } from "@/features/evaluation/EvaluationPage"
-import { JobsPage, ReviewsPage, QualityPage } from "@/features/governance/OperationsPages"
+import { JobsPage, QualityPage } from "@/features/governance/OperationsPages"
 import { LineagePage } from "@/features/lineage/LineagePage"
 import { LearningPage } from "@/features/evolution/LearningPage"
 import { CognitivePage } from "@/features/semantics/CognitivePage"
@@ -30,7 +30,6 @@ import {
       FileCode2,
       Workflow,
       PlayCircle,
-      ClipboardCheck,
       ShieldCheck,
       GitBranch,
       PackageCheck,
@@ -43,14 +42,13 @@ import {
     } from "lucide-react"
     
     import { AppLayout } from "@/layouts/AppLayout"
-import { GovernancePlanPage } from "@/features/governance/GovernancePlanPage"
 import { OntologyMappingPage } from "@/features/ontology/OntologyMappingPage"
-import { SemanticPage } from "@/features/semantics/SemanticPage"
 import { ContextGraphPage } from "@/features/context-graph/ContextGraphPage"
 import { MetadataPage } from "@/features/metadata/MetadataPage"
 import { ProfilingPage } from "@/features/profiling/ProfilingPage"
 import { DashboardPage } from "@/features/dashboard/DashboardPage"
 import { ProjectsPage } from "@/features/projects/ProjectsPage"
+import { ProjectDetailPage } from "@/features/projects/ProjectDetailPage"
 import { DatasetsPage } from "@/features/datasets/DatasetsPage"
 import { SettingsPage } from "@/features/settings/SettingsPage"
 import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
@@ -145,7 +143,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         path: "/",
         title: "工作台",
         titleEn: "Workspace",
-        description: "数据生产进度与业务阶段入口",
+        description: "项目列表入口",
         group: "workspace",
         icon: LayoutDashboard,
         status: "available",
@@ -166,10 +164,22 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         path: "/projects",
         title: "项目管理",
         titleEn: "Projects",
-        description: "管理数据治理项目及项目资源",
+        description: "已并入工作台，保留重定向",
         group: "workspace",
         icon: FolderKanban,
         status: "available",
+        hidden: true,
+      },
+      {
+        id: "project-detail",
+        path: "/projects/:projectId",
+        title: "项目详情",
+        titleEn: "Project",
+        description: "项目下的数据集与生产进度",
+        group: "workspace",
+        icon: FolderKanban,
+        status: "available",
+        hidden: true,
       },
     
       // ------------------------------------------------
@@ -221,26 +231,16 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
       // Semantic Intelligence
       // ------------------------------------------------
     
-      {
-        id: "semantics",
-        path: "/semantics",
-        title: "语义识别",
-        titleEn: "Semantic Recognition",
-        description: "基于 USTS 识别字段的业务语义",
-        group: "intelligence",
-        icon: BrainCircuit,
-        status: "partial",
-      },
       { id: "cognitive-v2", path: "/cognitive-v2", title: "智能语义工作台", titleEn: "HEAE 2.0", description: "多证据语义仲裁", group: "intelligence", icon: BrainCircuit, status: "partial" },
       {
         id: "ontology",
         path: "/ontology",
         title: "本体映射",
         titleEn: "Ontology Mapping",
-        description: "将字段语义与领域本体概念进行对齐",
+        description: "查看 LLM 整表草案中的字段→概念映射",
         group: "intelligence",
         icon: Network,
-        status: "partial",
+        status: "available",
       },
       {
         id: "context-graph",
@@ -279,16 +279,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         // 详情页不进侧栏：由列表进入
         hidden: true,
       },
-      {
-        id: "workflows",
-        path: "/workflows",
-        title: "治理流程",
-        titleEn: "Workflows",
-        description: "组织治理计划与数据处理流程",
-        group: "governance",
-        icon: Workflow,
-        status: "partial",
-      },
+
       {
         id: "gir-v2", path: "/gir-v2", title: "治理生产", titleEn: "Governance",
         description: "本体策略与审核映射驱动的治理计划", group: "governance", icon: Workflow, status: "partial",
@@ -303,16 +294,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         icon: PlayCircle,
         status: "partial",
       },
-      {
-        id: "reviews",
-        path: "/reviews",
-        title: "人工审核",
-        titleEn: "Human Review",
-        description: "审核语义映射与治理执行计划",
-        group: "governance",
-        icon: ClipboardCheck,
-        status: "partial",
-      },
+
     
       // ------------------------------------------------
       // Quality & Evolution
@@ -534,17 +516,16 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         case "production": return <Navigate to="/" replace />
         case "dashboard": return <DashboardPage />
         case "projects": return <ProjectsPage />
+        case "project-detail": return <ProjectDetailPage />
         case "datasets": return <DatasetsPage />
         case "metadata": return <MetadataPage />
         case "profiling": return <ProfilingPage />
-        case "semantics": return <SemanticPage />
         case "context-graph": return <ContextGraphPage />
         case "learning-factory": return <LearningPage />
         case "evolution": return <EvolutionPage />
         case "cognitive-v2": return <CognitivePage />
         case "ontology": return <OntologyMappingPage />
         case "jobs": return <JobsPage />
-        case "reviews": return <ReviewsPage />
         case "benchmarks": return <EvaluationPage />
         case "quality": return <QualityPage />
         case "lineage": return <LineagePage />
@@ -553,7 +534,6 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         case "gir-v2": return <GirV2Page />
         case "rules": return <RulePackListPage />
         case "rule-library": return <RuleLibraryPage />
-        case "workflows": return <GovernancePlanPage />
         case "settings": return <SettingsPage />
         case "settings-models": return <ModelSettingsPage />
         default: return <RoutePlaceholder route={route} />
