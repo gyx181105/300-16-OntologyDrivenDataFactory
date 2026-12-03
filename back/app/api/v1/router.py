@@ -287,6 +287,29 @@ async def probe_system_model(
     return success_response(request, result)
 
 
+@system_router.get(
+    "/llm-usage",
+    summary="LLM token usage statistics",
+)
+async def system_llm_usage(
+    request: Request,
+    limit: int = 100,
+) -> dict[str, Any]:
+    """汇总大模型调用的 token 消耗（按槽位 / 模型 + 最近明细）。"""
+
+    from fastapi.concurrency import run_in_threadpool
+
+    from infrastructure.model_gateway.usage_ledger import (
+        summarize_usage,
+    )
+
+    data = await run_in_threadpool(
+        summarize_usage,
+        limit=limit,
+    )
+    return success_response(request, data)
+
+
 # ============================================================
 # 06. 公开 API 接口发现
 # ============================================================

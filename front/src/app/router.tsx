@@ -38,6 +38,7 @@ import {
       RefreshCw,
       FlaskConical,
       Settings,
+      Activity,
       ArrowLeft,
       Construction,
       type LucideIcon,
@@ -54,6 +55,7 @@ import { ProjectDetailPage } from "@/features/projects/ProjectDetailPage"
 import { DatasetsPage } from "@/features/datasets/DatasetsPage"
 import { SettingsPage } from "@/features/settings/SettingsPage"
 import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
+import { LlmUsagePage } from "@/features/settings/LlmUsagePage"
 
     // ==================================================
     // Route Types
@@ -409,6 +411,16 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         icon: BrainCircuit,
         status: "available",
       },
+      {
+        id: "settings-llm-usage",
+        path: "/settings/llm-usage",
+        title: "模型用量",
+        titleEn: "LLM Usage",
+        description: "查看大模型调用 Token 消耗与汇总",
+        group: "system",
+        icon: Activity,
+        status: "available",
+      },
     ]
     
     // ==================================================
@@ -560,6 +572,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         case "rule-library": return <RuleLibraryPage />
         case "settings": return <SettingsPage />
         case "settings-models": return <ModelSettingsPage />
+        case "settings-llm-usage": return <LlmUsagePage />
         default: return <RoutePlaceholder route={route} />
       }
     }

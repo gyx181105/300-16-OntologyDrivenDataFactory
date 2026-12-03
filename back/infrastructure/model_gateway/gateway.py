@@ -192,6 +192,8 @@ class ModelGateway:
                 api_key=config.get_api_key(slot=slot),
                 base_url=config.base_url,
                 timeout=config.timeout_seconds,
+                slot=slot,
+                model=config.model,
             )
 
         return self._clients[key]

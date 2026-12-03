@@ -26,9 +26,12 @@ export function SettingsPage() {
             选择 Embedding / Rerank / LLM 的 Provider 与模型，并直接填写 API Key（写入后端
             secrets，不依赖 .env）。
           </p>
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap gap-2">
             <Button asChild>
               <Link to="/settings/models">打开模型设置</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/settings/llm-usage">Token 用量统计</Link>
             </Button>
           </div>
         </article>

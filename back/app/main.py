@@ -77,6 +77,9 @@ async def lifespan(
     try:
 
         log.info("ODGE application starting")
+        from infrastructure.model_gateway.usage_ledger import configure as configure_llm_usage
+
+        configure_llm_usage(settings.database.path)
         if settings.app.environment != "production":
             database = DatabaseManager(settings)
             await database.initialize()

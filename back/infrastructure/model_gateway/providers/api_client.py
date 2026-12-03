@@ -89,6 +89,8 @@ class ModelAPIClient:
         timeout: float = 120,
         max_retries: int = 2,
         max_requests: int = 10000,
+        slot: str = "unknown",
+        model: str = "unknown",
     ):
 
         if provider not in OPENAI_COMPAT_PROVIDERS:
@@ -107,6 +109,8 @@ class ModelAPIClient:
             )
 
         self.provider = provider
+        self.slot = (slot or "unknown").strip() or "unknown"
+        self.model = (model or "unknown").strip() or "unknown"
 
         self.base_url = normalize_openai_base_url(
             provider,
@@ -144,12 +148,20 @@ class ModelAPIClient:
     def _record_usage(
         self,
         response: dict,
+        *,
+        endpoint: str,
+        model: str | None = None,
+        elapsed_ms: float = 0.0,
     ):
 
         usage = response.get("usage") or {}
 
         if not isinstance(usage, dict):
-            return
+            usage = {}
+
+        prompt_tokens = 0
+        completion_tokens = 0
+        total_tokens = 0
 
         for key in (
             "prompt_tokens",
@@ -167,6 +179,26 @@ class ModelAPIClient:
                     getattr(self.usage, key)
                     + value,
                 )
+                if key == "prompt_tokens":
+                    prompt_tokens = value
+                elif key == "completion_tokens":
+                    completion_tokens = value
+                else:
+                    total_tokens = value
+
+        from ..usage_ledger import record_usage
+
+        record_usage(
+            provider=self.provider,
+            slot=self.slot,
+            model=(model or self.model or "unknown"),
+            endpoint=endpoint,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+            elapsed_ms=elapsed_ms,
+            status="ok",
+        )
 
     def post(
         self,
@@ -207,6 +239,7 @@ class ModelAPIClient:
                 self.usage.requests += 1
 
                 started = time.perf_counter()
+                elapsed_ms = 0.0
 
                 retryable = False
 
@@ -237,7 +270,21 @@ class ModelAPIClient:
                             "Expected JSON object"
                         )
 
-                    self._record_usage(result)
+                    elapsed_ms = (
+                        time.perf_counter() - started
+                    ) * 1000.0
+
+                    request_model = payload.get("model")
+                    self._record_usage(
+                        result,
+                        endpoint=endpoint,
+                        model=(
+                            request_model
+                            if isinstance(request_model, str)
+                            else None
+                        ),
+                        elapsed_ms=elapsed_ms,
+                    )
 
                     self.usage.successful_requests += 1
 
@@ -257,8 +304,12 @@ class ModelAPIClient:
 
                 finally:
 
+                    if elapsed_ms <= 0:
+                        elapsed_ms = (
+                            time.perf_counter() - started
+                        ) * 1000.0
                     self.usage.elapsed_seconds += (
-                        time.perf_counter() - started
+                        elapsed_ms / 1000.0
                     )
 
                 self.usage.failed_requests += 1

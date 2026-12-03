@@ -61,3 +61,58 @@ export async function getHealth(signal?: AbortSignal) {
   if (data?.status !== "healthy") throw new ApiError("健康接口返回异常")
   return data
 }
+
+export type LlmUsageTotals = {
+  calls: number
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+  elapsed_ms: number
+}
+
+export type LlmUsageBySlot = {
+  slot: string
+  calls: number
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+}
+
+export type LlmUsageByModel = {
+  provider: string
+  model: string
+  calls: number
+  total_tokens: number
+}
+
+export type LlmUsageEvent = {
+  id: string
+  created_at: string
+  provider: string
+  slot: string
+  model: string
+  endpoint: string
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+  elapsed_ms: number
+  status: string
+}
+
+export type LlmUsageSummary = {
+  totals: LlmUsageTotals
+  by_slot: LlmUsageBySlot[]
+  by_model: LlmUsageByModel[]
+  recent: LlmUsageEvent[]
+}
+
+export async function getLlmUsage(limit = 100, signal?: AbortSignal) {
+  return unwrap(
+    (
+      await apiClient.get<ApiEnvelope<LlmUsageSummary>>("/system/llm-usage", {
+        signal,
+        params: { limit },
+      })
+    ).data
+  )
+}

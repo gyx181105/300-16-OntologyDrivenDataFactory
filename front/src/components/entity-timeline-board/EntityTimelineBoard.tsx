@@ -486,34 +486,32 @@ function StateTrack({
   const ranks = collapsed.map((p) =>
     mode === "relative" ? (p.day ?? p.rank) : p.rank,
   )
-  const xs = spreadXs(ranks, maxDay, 100)
+  const xs = spreadXs(ranks, maxDay, 112)
   const gap = 6
-  const h = 118
+  const h = 112
   const bands = collapsed.slice(0, -1).map((p, i) => {
-    const next = collapsed[i + 1]
     const x1 = xs[i]
     const x2 = xs[i + 1]
     const phase = p.phase || null
     const colors = bandColors(phase, i)
     const width = Math.max(x2 - x1 - gap, 8)
-    const startDate = pointDate(p)
-    const endDate = pointDate(next)
     return {
       key: p.key,
       x1,
       x2,
       width,
       label: (phase && PHASE_LABEL[phase]) || p.label,
-      range: startDate === endDate ? startDate : `${startDate}→${endDate}`,
-      showLabel: width >= 40,
-      showRange: width >= 72,
+      showLabel: width >= 36,
       ...colors,
     }
   })
+  // Dates live only on the axis (not inside bands) to avoid duplicate ranges.
+  // Stagger nearby tick labels onto two rows so clustered days stay readable.
   const ticks = collapsed.map((p, i) => ({
     x: xs[i],
     label: pointDate(p),
     anchor: anchorFor(i, collapsed.length),
+    y: i % 2 === 0 ? 78 : 94,
   }))
 
   return (
@@ -528,7 +526,7 @@ function StateTrack({
             x={b.x1 + gap / 2}
             y={14}
             width={b.width}
-            height={40}
+            height={36}
             rx="6"
             fill={b.bg}
             stroke={b.stroke}
@@ -537,7 +535,7 @@ function StateTrack({
           {b.showLabel && (
             <text
               x={(b.x1 + b.x2) / 2}
-              y={b.showRange ? 32 : 40}
+              y={37}
               fontSize="12"
               textAnchor="middle"
               fill={b.fg}
@@ -545,32 +543,30 @@ function StateTrack({
               {b.label}
             </text>
           )}
-          {b.showRange && (
-            <text
-              x={(b.x1 + b.x2) / 2}
-              y={46}
-              fontSize="9"
-              textAnchor="middle"
-              fill={b.fg}
-              opacity="0.85"
-            >
-              {b.range}
-            </text>
-          )}
         </g>
       ))}
       {ticks.map((t, i) => (
-        <text
-          key={`${t.label}-${i}`}
-          x={t.x}
-          y={88}
-          fontSize="11"
-          textAnchor={t.anchor}
-          fill="currentColor"
-          opacity="0.55"
-        >
-          {t.label}
-        </text>
+        <g key={`${t.label}-${i}`}>
+          <line
+            x1={t.x}
+            x2={t.x}
+            y1={50}
+            y2={t.y - 12}
+            stroke="currentColor"
+            strokeOpacity="0.2"
+            strokeWidth="1"
+          />
+          <text
+            x={t.x}
+            y={t.y}
+            fontSize="11"
+            textAnchor={t.anchor}
+            fill="currentColor"
+            opacity="0.55"
+          >
+            {t.label}
+          </text>
+        </g>
       ))}
     </svg>
   )
