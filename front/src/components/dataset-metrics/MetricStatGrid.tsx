@@ -1,6 +1,6 @@
 function fmt(v: number | null | undefined, kind: "int" | "pct" | "raw" = "int") {
   if (v == null || Number.isNaN(v)) return "未配置"
-  if (kind === "pct") return `${(v * 100).toFixed(1)}%`
+  if (kind === "pct") return `${(Math.max(0, Math.min(1, v)) * 100).toFixed(1)}%`
   if (kind === "int") return Math.round(v).toLocaleString()
   return String(v)
 }

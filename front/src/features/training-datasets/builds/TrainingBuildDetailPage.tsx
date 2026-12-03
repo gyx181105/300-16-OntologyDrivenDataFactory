@@ -8,12 +8,11 @@ import { useWorkspaceStore } from "@/stores/workspace-store"
 import { useDatasets } from "@/hooks/use-datasets"
 import {
   MetricStatGrid,
-  MissingMatrix,
-  QualityChecks,
   SampleFunnel,
   SplitStack,
   type MetricsSnapshot,
 } from "@/components/dataset-metrics"
+import { MetricsSnapshotViewer } from "../analytics/MetricsSnapshotViewer"
 
 type BuildDetail = {
   id: string
@@ -158,46 +157,11 @@ export function TrainingBuildDetailPage({ mode }: { mode: "detail" | "quality" }
       {scoped && detail.data && metrics && mode === "quality" && (
         <div className="space-y-4 px-1">
           <section className={panel}>
+            <p className="text-xs uppercase tracking-wide text-outline">Dataset Analytics</p>
             <h2 className="text-base font-semibold text-on-surface">{detail.data.name} · 质量指标</h2>
+            <p className="text-sm text-on-surface-variant">与「数据集分析」同一套 Metrics Engine 快照：总览 / 可视化 / 特征 / 质量等。</p>
           </section>
-          <section className={panel}>
-            <QualityChecks checks={metrics.quality.checks} />
-          </section>
-          <section className={panel}>
-            <h3 className="text-sm font-medium">缺失率 Top</h3>
-            <div className="space-y-2">
-              {metrics.missing_rank.slice(0, 20).map((r) => (
-                <div key={r.feature} className="flex items-center gap-2 text-sm">
-                  <div className="w-36 truncate text-on-surface-variant">{r.label}</div>
-                  <div className="h-2 flex-1 rounded bg-surface-container-high/40">
-                    <div className="h-full rounded bg-zinc-400" style={{ width: `${Math.min(100, r.rate * 100)}%` }} />
-                  </div>
-                  <div className="w-14 text-right tabular-nums">{(r.rate * 100).toFixed(1)}%</div>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className={panel}>
-            <h3 className="text-sm font-medium">缺失矩阵</h3>
-            <MissingMatrix
-              grid={metrics.missing_matrix.grid}
-              features={metrics.missing_matrix.features}
-              note={metrics.missing_matrix.note}
-            />
-          </section>
-          {metrics.safety && (
-            <section className={panel}>
-              <h3 className="text-sm font-medium">安全启发式</h3>
-              <p className="text-sm text-on-surface-variant">
-                疑似身份字段 {metrics.safety.identity_risk_count} · {metrics.safety.note}
-              </p>
-              <div className="mt-2 space-y-1 text-xs text-outline">
-                {metrics.safety.identity_like_fields?.slice(0, 12).map((f) => (
-                  <div key={f.field_id}>{f.label}</div>
-                ))}
-              </div>
-            </section>
-          )}
+          <MetricsSnapshotViewer snap={metrics} defaultTab="quality" />
         </div>
       )}
     </WorkspaceLayout>

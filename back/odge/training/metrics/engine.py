@@ -228,9 +228,10 @@ def compute_metrics(table: pa.Table, fields: list, config: dict) -> dict:
     missing_by_feature = {
         f: sum(not _present(cols[f][groups[k][0]]) for k in keys) for f in features
     }
-    observed_cells = sum(len(features) - missing_by_feature[f] for f in features)
+    # Per-feature missing counts → observed cells across n entities × |features|
     total_cells = n * max(1, len(features))
-    completeness = observed_cells / total_cells
+    observed_cells = total_cells - sum(missing_by_feature.values())
+    completeness = max(0.0, min(1.0, observed_cells / total_cells))
 
     type_valid = 0
     type_total = 0

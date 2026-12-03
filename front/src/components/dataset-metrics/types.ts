@@ -72,6 +72,14 @@ export type MetricsSnapshot = {
   pca?: {
     points: { x: number; y: number; split: string }[]
     explained_variance: number[]
+    features_used?: string[]
+    note?: string
+  }
+  observation_completeness?: { mean: number; bins: { label: string; count: number }[] }
+  role_counts?: { role: string; count: number }[]
+  importance_proxy?: {
+    method: string
+    items: { feature: string; label: string; score: number }[]
     note?: string
   }
   label: MetricsAvailability<{
