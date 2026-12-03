@@ -11,3 +11,9 @@ export { QualityChecks } from "./QualityChecks"
 export { SampleFunnel } from "./SampleFunnel"
 export { MissingMatrix } from "./MissingMatrix"
 export { UnconfiguredState } from "./UnconfiguredState"
+export { AnalyticsOverviewHeader } from "./AnalyticsOverviewHeader"
+export {
+  FeatureDistributionPanel,
+  type FeatureDistribution,
+  type FeatureCatalogItem,
+} from "./FeatureDistributionPanel"

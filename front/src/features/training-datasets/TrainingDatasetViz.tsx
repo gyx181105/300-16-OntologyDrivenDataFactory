@@ -11,6 +11,7 @@ import {
   YAxis,
   ZAxis,
 } from "recharts"
+import { MissingMatrix } from "@/components/dataset-metrics"
 
 export type FieldDensity = {
   thresholds: { dense: number; mid: number }
@@ -25,6 +26,15 @@ export type FieldDensity = {
   note?: string
 }
 
+export type MissingMatrixData = {
+  grid: number[][]
+  features: { field_id: string; label: string }[]
+  entity_ids?: string[]
+  sampled_rows?: number
+  sampled_cols?: number
+  note?: string
+}
+
 export type TrainingViz = {
   split_counts: { split: string; count: number }[]
   missing_rates: { feature: string; label: string; missing: number; rate: number }[]
@@ -35,6 +45,7 @@ export type TrainingViz = {
   }
   observation_completeness: { mean: number; bins: { label: string; count: number }[] }
   field_density?: FieldDensity
+  missing_matrix?: MissingMatrixData | null
   correlation: {
     features: { id: string; label: string }[]
     matrix: number[][]
@@ -249,31 +260,40 @@ export function TrainingDatasetViz({ viz }: { viz: TrainingViz }) {
             </span>
           </div>
           <div className="flex h-2 w-full max-w-md overflow-hidden rounded-sm bg-muted">
-            {density.bands.map((b) => (
-              <div
-                key={b.id}
-                title={`${b.label}: ${b.count} 字段`}
-                style={{
-                  width: `${(100 * b.count) / featureTotal}%`,
-                  background: BAND_TONE[b.id] || INK.soft,
-                }}
-              />
-            ))}
+            {density.bands.map((b) => {
+              const share = (100 * b.count) / featureTotal
+              return (
+                <div
+                  key={b.id}
+                  title={`${b.label}: ${b.count} 字段 · 占比 ${share.toFixed(1)}%`}
+                  style={{
+                    width: `${share}%`,
+                    background: BAND_TONE[b.id] || INK.soft,
+                  }}
+                />
+              )
+            })}
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
-            {density.bands.map((b) => (
-              <div key={b.id} className="rounded-md border border-border/60 px-3 py-2">
-                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span className="inline-block size-2 rounded-sm" style={{ background: BAND_TONE[b.id] || INK.soft }} />
-                  {b.label}
+            {density.bands.map((b) => {
+              const share = (100 * b.count) / featureTotal
+              return (
+                <div key={b.id} className="rounded-md border border-border/60 px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <span className="inline-block size-2 rounded-sm" style={{ background: BAND_TONE[b.id] || INK.soft }} />
+                      {b.label}
+                    </div>
+                    <span className="text-[11px] tabular-nums text-muted-foreground">占比 {share.toFixed(1)}%</span>
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-xl font-semibold tabular-nums text-foreground">{b.count}</span>
+                    <span className={meta}>字段</span>
+                  </div>
+                  <div className={meta}>均填充 {(b.mean_fill * 100).toFixed(1)}%</div>
                 </div>
-                <div className="mt-1 flex items-baseline gap-1.5">
-                  <span className="text-xl font-semibold tabular-nums text-foreground">{b.count}</span>
-                  <span className={meta}>字段</span>
-                </div>
-                <div className={meta}>均填充 {(b.mean_fill * 100).toFixed(1)}%</div>
-              </div>
-            ))}
+              )
+            })}
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -322,6 +342,25 @@ export function TrainingDatasetViz({ viz }: { viz: TrainingViz }) {
               </ResponsiveContainer>
             )}
           </div>
+        </section>
+
+        <section className={`${panel} lg:col-span-2`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className={title}>缺失值矩阵</div>
+            <span className={meta}>Missing Value Matrix</span>
+          </div>
+          {viz.missing_matrix?.grid?.length ? (
+            <MissingMatrix
+              grid={viz.missing_matrix.grid}
+              features={viz.missing_matrix.features}
+              note={viz.missing_matrix.note}
+              entityIds={viz.missing_matrix.entity_ids}
+              sampledRows={viz.missing_matrix.sampled_rows}
+              sampledCols={viz.missing_matrix.sampled_cols}
+            />
+          ) : (
+            <p className={meta}>当前快照未包含缺失矩阵，请重新计算分析指标或重建训练集。</p>
+          )}
         </section>
 
         <section className={panel}>

@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import {
+  AnalyticsOverviewHeader,
+  FeatureDistributionPanel,
   MetricStatGrid,
   MissingMatrix,
   QualityChecks,
@@ -10,6 +12,13 @@ import {
   type MetricsSnapshot,
 } from "@/components/dataset-metrics"
 import { TrainingDatasetViz, type TrainingViz } from "../TrainingDatasetViz"
+
+export type AnalyticsOverviewMeta = {
+  title?: string
+  subtitle?: string
+  version?: string
+  badge?: string | null
+}
 
 const TABS = [
   { id: "overview", label: "总览" },
@@ -53,6 +62,16 @@ function toViz(snap: MetricsSnapshot): TrainingViz | null {
         : null,
     observation_completeness: obs,
     field_density: snap.field_density,
+    missing_matrix: snap.missing_matrix
+      ? {
+          grid: snap.missing_matrix.grid,
+          features: snap.missing_matrix.features,
+          entity_ids: snap.missing_matrix.entity_ids,
+          sampled_rows: snap.missing_matrix.sampled_rows,
+          sampled_cols: snap.missing_matrix.sampled_cols,
+          note: snap.missing_matrix.note,
+        }
+      : null,
     correlation: corr,
     pca: {
       points: pca.points,
@@ -67,16 +86,74 @@ function toViz(snap: MetricsSnapshot): TrainingViz | null {
 export function MetricsSnapshotViewer({
   snap,
   defaultTab = "overview",
+  overviewMeta,
   onFocusFeature,
 }: {
   snap: MetricsSnapshot
   defaultTab?: (typeof TABS)[number]["id"]
-  /** Optional: recompute distribution for a feature (analytics live mode). */
-  onFocusFeature?: (fieldId: string) => void
+  /** 总览页头：数据集名 / 版本 / 演示标记等 */
+  overviewMeta?: AnalyticsOverviewMeta
+  /**
+   * Recompute metrics focused on a feature. Prefer returning the new snapshot
+   * so the chart updates immediately after switching.
+   */
+  onFocusFeature?: (fieldId: string) => void | MetricsSnapshot | Promise<void | MetricsSnapshot>
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(defaultTab)
+  const [liveSnap, setLiveSnap] = useState(snap)
   const [focus, setFocus] = useState(snap.feature_distribution?.field_id || "")
-  const viz = useMemo(() => toViz(snap), [snap])
+  const [focusBusy, setFocusBusy] = useState(false)
+  const [focusError, setFocusError] = useState<string | null>(null)
+  const focusBusyRef = useRef(false)
+
+  useEffect(() => {
+    // Avoid clobbering an in-flight feature switch with a stale parent snap.
+    if (focusBusyRef.current) return
+    setLiveSnap(snap)
+    setFocus(snap.feature_distribution?.field_id || "")
+  }, [snap])
+
+  const viz = useMemo(() => toViz(liveSnap), [liveSnap])
+  const activeFocusId = focusBusy
+    ? focus || liveSnap.feature_distribution?.field_id || ""
+    : liveSnap.feature_distribution?.field_id || focus
+
+  async function handleFocusFeature(fieldId: string) {
+    setFocus(fieldId)
+    setFocusError(null)
+    if (!onFocusFeature) {
+      setFocusError("当前视图无法切换特征分布，请在「数据集分析」中重新计算。")
+      return
+    }
+    focusBusyRef.current = true
+    setFocusBusy(true)
+    try {
+      const next = await onFocusFeature(fieldId)
+      const dist =
+        next && typeof next === "object" && "feature_distribution" in next
+          ? (next as MetricsSnapshot).feature_distribution
+          : null
+      if (next && dist) {
+        setLiveSnap(next as MetricsSnapshot)
+        const resolved = dist.field_id || fieldId
+        setFocus(resolved)
+        if (fieldId && resolved !== fieldId) {
+          setFocusError(
+            `未能切换到所选特征（已回退到「${dist.label || resolved}」）。请确认该字段在训练特征列表中。`,
+          )
+        }
+      } else {
+        setFocusError("特征分布未更新：分析接口未返回新快照。请重新点击「刷新分布」。")
+        setFocus(liveSnap.feature_distribution?.field_id || "")
+      }
+    } catch (err) {
+      setFocusError(err instanceof Error ? err.message : "切换特征失败")
+      setFocus(liveSnap.feature_distribution?.field_id || "")
+    } finally {
+      focusBusyRef.current = false
+      setFocusBusy(false)
+    }
+  }
 
   return (
     <div className="w-full space-y-4">
@@ -94,42 +171,53 @@ export function MetricsSnapshotViewer({
       </div>
 
       {tab === "overview" && (
-        <div className="space-y-4">
+        <div className="space-y-5">
+          <AnalyticsOverviewHeader
+            title={overviewMeta?.title || "训练数据集分析总览"}
+            subtitle={overviewMeta?.subtitle}
+            version={overviewMeta?.version || liveSnap.version}
+            badge={overviewMeta?.badge}
+          />
+
           <MetricStatGrid
+            variant="hero"
             items={[
-              { label: "原始记录", en: "Source Records", value: snap.overview.source_records },
-              { label: "有效训练样本", en: "Valid Samples", value: snap.overview.valid_samples },
-              { label: "独立患者", en: "Unique Entities", value: snap.overview.unique_entities },
-              { label: "训练特征", en: "Features", value: snap.overview.feature_count },
-              { label: "病历文档", en: "Clinical Documents", value: snap.overview.clinical_documents },
-              { label: "数据完整率", en: "Completeness", value: snap.overview.completeness, kind: "pct" },
+              { label: "原始记录", en: "Source Records", value: liveSnap.overview.source_records },
+              { label: "有效训练样本", en: "Valid Samples", value: liveSnap.overview.valid_samples },
+              { label: "独立患者", en: "Unique Entities", value: liveSnap.overview.unique_entities },
+              { label: "训练特征", en: "Features", value: liveSnap.overview.feature_count },
+              { label: "病历文档", en: "Clinical Documents", value: liveSnap.overview.clinical_documents },
+              { label: "数据完整率", en: "Completeness", value: liveSnap.overview.completeness, kind: "pct" },
             ]}
           />
+
+          <section className={panel}>
+            <h3 className="text-sm font-medium text-on-surface">训练集划分</h3>
+            <SplitStack counts={liveSnap.overview.split_counts} trainPercent={liveSnap.overview.train_percent} />
+          </section>
+
+          <section className={panel}>
+            <h3 className="text-sm font-medium text-on-surface">训练数据质量检查</h3>
+            <QualityChecks checks={liveSnap.quality.checks} />
+          </section>
+
           <div className="grid gap-3 lg:grid-cols-2">
             <section className={panel}>
-              <h3 className="text-sm font-medium text-on-surface">训练集划分</h3>
-              <SplitStack counts={snap.overview.split_counts} trainPercent={snap.overview.train_percent} />
-            </section>
-            <section className={panel}>
-              <h3 className="text-sm font-medium text-on-surface">训练数据质量检查</h3>
-              <QualityChecks checks={snap.quality.checks} />
-            </section>
-            <section className={panel}>
               <h3 className="text-sm font-medium text-on-surface">样本构建漏斗</h3>
-              <SampleFunnel stages={snap.funnel} />
+              <SampleFunnel stages={liveSnap.funnel} />
               <p className="text-xs text-outline">
-                转化率 {(snap.overview.conversion_rate * 100).toFixed(1)}%（生产效率参考，非质量总分）
+                转化率 {(liveSnap.overview.conversion_rate * 100).toFixed(1)}%（生产效率参考，非质量总分）
               </p>
             </section>
             <section className={panel}>
               <h3 className="text-sm font-medium text-on-surface">安全启发式</h3>
-              <p className="text-sm text-on-surface">疑似身份字段 {snap.safety.identity_risk_count}</p>
-              <p className="text-xs text-outline">{snap.safety.note}</p>
+              <p className="text-sm text-on-surface">疑似身份字段 {liveSnap.safety.identity_risk_count}</p>
+              <p className="text-xs text-outline">{liveSnap.safety.note}</p>
               <div className="mt-2 space-y-1 text-xs text-on-surface-variant">
-                {snap.safety.identity_like_fields.slice(0, 8).map((f) => (
+                {liveSnap.safety.identity_like_fields.slice(0, 8).map((f) => (
                   <div key={f.field_id}>{f.label}</div>
                 ))}
-                {!snap.safety.identity_like_fields.length && <div>未检出明显身份字段名</div>}
+                {!liveSnap.safety.identity_like_fields.length && <div>未检出明显身份字段名</div>}
               </div>
             </section>
           </div>
@@ -137,96 +225,55 @@ export function MetricsSnapshotViewer({
       )}
 
       {tab === "viz" && (
-        viz ? (
-          <TrainingDatasetViz viz={viz} />
-        ) : (
-          <UnconfiguredState title="训练集可视化" reason="该构建未保存完整可视化快照（相关矩阵 / PCA / 观测完整度）" />
-        )
+        <div className="space-y-6">
+          {liveSnap.feature_distribution && liveSnap.feature_catalog.length > 0 && (
+            <FeatureDistributionPanel
+              distribution={liveSnap.feature_distribution}
+              catalog={liveSnap.feature_catalog}
+              selectedId={activeFocusId}
+              onSelect={(fieldId) => {
+                void handleFocusFeature(fieldId)
+              }}
+              canRefresh={Boolean(onFocusFeature)}
+              busy={focusBusy}
+              onRefresh={() => {
+                void handleFocusFeature(activeFocusId)
+              }}
+            />
+          )}
+          {focusError && <p role="alert" className="text-sm text-error">{focusError}</p>}
+          {focusBusy && <p className="text-xs text-outline">正在按所选特征重算分布…</p>}
+          {viz ? (
+            <TrainingDatasetViz viz={viz} />
+          ) : (
+            <UnconfiguredState title="训练集可视化" reason="该构建未保存完整可视化快照（相关矩阵 / PCA / 观测完整度）" />
+          )}
+        </div>
       )}
 
-      {tab === "features" && snap.feature_distribution && (
+      {tab === "features" && liveSnap.feature_distribution && (
         <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            <select
-              className={control}
-              value={focus || snap.feature_distribution.field_id}
-              onChange={(e) => {
-                const next = e.target.value
-                setFocus(next)
-                onFocusFeature?.(next)
-              }}
-              aria-label="分析特征"
-            >
-              {snap.feature_catalog.map((f) => (
-                <option key={f.field_id} value={f.field_id}>
-                  {f.label} · {f.kind}
-                </option>
-              ))}
-            </select>
-            {onFocusFeature && (
-              <button
-                type="button"
-                className={control}
-                onClick={() => onFocusFeature(focus || snap.feature_distribution.field_id)}
-              >
-                刷新该特征分布
-              </button>
-            )}
-          </div>
-          <div className="grid gap-2 sm:grid-cols-3">
-            <div className="rounded-md border border-outline-variant/40 px-3 py-2">
-              <div className="text-[11px] text-outline">观测数量</div>
-              <div className="text-xl font-semibold tabular-nums">{snap.feature_distribution.observed.toLocaleString()}</div>
-            </div>
-            <div className="rounded-md border border-outline-variant/40 px-3 py-2">
-              <div className="text-[11px] text-outline">缺失率</div>
-              <div className="text-xl font-semibold tabular-nums">
-                {(snap.feature_distribution.missing_rate * 100).toFixed(1)}%
-              </div>
-            </div>
-            <div className="rounded-md border border-outline-variant/40 px-3 py-2">
-              <div className="text-[11px] text-outline">数据类型</div>
-              <div className="text-xl font-semibold">{snap.feature_distribution.kind}</div>
-            </div>
-          </div>
-          <p className="text-sm text-on-surface-variant">
-            {snap.feature_distribution.label}
-            {snap.feature_distribution.stats
-              ? ` · mean ${snap.feature_distribution.stats.mean} · median ${snap.feature_distribution.stats.median} · std ${snap.feature_distribution.stats.std}`
-              : ""}
-          </p>
-          <section className={panel}>
-            <h3 className="text-sm font-medium text-on-surface">特征分布</h3>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={
-                    snap.feature_distribution.histogram?.map((b) => ({
-                      name: `${b.bin_start}`,
-                      count: b.count,
-                    })) ||
-                    snap.feature_distribution.categories?.map((c) => ({
-                      name: c.value.length > 12 ? `${c.value.slice(0, 12)}…` : c.value,
-                      count: c.count,
-                    })) ||
-                    []
-                  }
-                >
-                  <CartesianGrid vertical={false} stroke="currentColor" className="text-outline-variant/40" />
-                  <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                  <YAxis allowDecimals={false} width={40} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#d4d4d8" radius={[2, 2, 0, 0]} isAnimationActive={false} maxBarSize={36} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </section>
-          {snap.correlation && (
+          <FeatureDistributionPanel
+            distribution={liveSnap.feature_distribution}
+            catalog={liveSnap.feature_catalog}
+            selectedId={activeFocusId}
+            onSelect={(fieldId) => {
+              void handleFocusFeature(fieldId)
+            }}
+            canRefresh={Boolean(onFocusFeature)}
+            busy={focusBusy}
+            onRefresh={() => {
+              void handleFocusFeature(activeFocusId)
+            }}
+          />
+          {focusError && <p role="alert" className="text-sm text-error">{focusError}</p>}
+          {focusBusy && <p className="text-xs text-outline">正在按所选特征重算分布…</p>}
+          {liveSnap.correlation && (
             <section className={panel}>
               <h3 className="text-sm font-medium text-on-surface">Top 相关对</h3>
-              <p className="text-xs text-outline">{snap.correlation.note} · 相关性≠因果</p>
+              <p className="text-xs text-outline">{liveSnap.correlation.note} · 相关性≠因果</p>
               <div className="flex flex-wrap gap-2 text-xs">
-                {snap.correlation.top_pairs.slice(0, 10).map((p) => (
+                {liveSnap.correlation.top_pairs.slice(0, 10).map((p) => (
                   <span key={`${p.a}-${p.b}`} className="rounded border border-outline-variant/40 px-2 py-1 text-on-surface-variant">
                     {p.a} × {p.b} · {p.corr}
                   </span>
@@ -237,20 +284,27 @@ export function MetricsSnapshotViewer({
         </div>
       )}
 
+      {tab === "features" && !liveSnap.feature_distribution && (
+        <UnconfiguredState title="特征分布分析" reason="当前快照未包含特征分布，请重新计算分析指标。" />
+      )}
+
       {tab === "quality" && (
         <div className="grid gap-3 lg:grid-cols-2">
           <section className={panel}>
             <h3 className="text-sm font-medium text-on-surface">缺失值矩阵</h3>
             <MissingMatrix
-              grid={snap.missing_matrix.grid}
-              features={snap.missing_matrix.features}
-              note={snap.missing_matrix.note}
+              grid={liveSnap.missing_matrix.grid}
+              features={liveSnap.missing_matrix.features}
+              note={liveSnap.missing_matrix.note}
+              entityIds={liveSnap.missing_matrix.entity_ids}
+              sampledRows={liveSnap.missing_matrix.sampled_rows}
+              sampledCols={liveSnap.missing_matrix.sampled_cols}
             />
           </section>
           <section className={panel}>
             <h3 className="text-sm font-medium text-on-surface">缺失率最高的特征</h3>
             <div className="space-y-2">
-              {snap.missing_rank.slice(0, 10).map((r) => (
+              {liveSnap.missing_rank.slice(0, 10).map((r) => (
                 <div key={r.feature} className="flex items-center gap-2 text-sm">
                   <div className="w-28 truncate text-on-surface-variant">{r.label}</div>
                   <div className="h-2 flex-1 rounded bg-surface-container-high/40">
@@ -263,29 +317,29 @@ export function MetricsSnapshotViewer({
           </section>
           <section className={`${panel} lg:col-span-2`}>
             <h3 className="text-sm font-medium text-on-surface">质量检查</h3>
-            <QualityChecks checks={snap.quality.checks} />
+            <QualityChecks checks={liveSnap.quality.checks} />
           </section>
         </div>
       )}
 
-      {tab === "text" && <UnconfiguredState title="病历文本分析" reason={snap.clinical_text.reason} />}
-      {tab === "temporal" && <UnconfiguredState title="时间序列分析" reason={snap.temporal.reason} />}
+      {tab === "text" && <UnconfiguredState title="病历文本分析" reason={liveSnap.clinical_text.reason} />}
+      {tab === "temporal" && <UnconfiguredState title="时间序列分析" reason={liveSnap.temporal.reason} />}
       {tab === "labels" &&
-        (snap.label.available && snap.label.metrics ? (
+        (liveSnap.label.available && liveSnap.label.metrics ? (
           <div className="space-y-4">
             <MetricStatGrid
               items={[
-                { label: "有效标签覆盖率", value: snap.label.metrics.coverage, kind: "pct" },
-                { label: "已知标签样本", value: snap.label.metrics.known_samples },
-                { label: "结局未知", value: snap.label.metrics.unknown_samples },
+                { label: "有效标签覆盖率", value: liveSnap.label.metrics.coverage, kind: "pct" },
+                { label: "已知标签样本", value: liveSnap.label.metrics.known_samples },
+                { label: "结局未知", value: liveSnap.label.metrics.unknown_samples },
               ]}
             />
-            <p className="text-xs text-outline">{snap.label.metrics.note}</p>
+            <p className="text-xs text-outline">{liveSnap.label.metrics.note}</p>
             <section className={panel}>
               <h3 className="text-sm font-medium text-on-surface">标签分布</h3>
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={snap.label.metrics.class_counts.slice(0, 12)}>
+                  <BarChart data={liveSnap.label.metrics.class_counts.slice(0, 12)}>
                     <CartesianGrid vertical={false} stroke="currentColor" className="text-outline-variant/40" />
                     <XAxis dataKey="value" tick={{ fontSize: 10 }} />
                     <YAxis allowDecimals={false} width={40} />
@@ -297,9 +351,9 @@ export function MetricsSnapshotViewer({
             </section>
           </div>
         ) : (
-          <UnconfiguredState title="标签与样本均衡分析" reason={snap.label.reason} />
+          <UnconfiguredState title="标签与样本均衡分析" reason={liveSnap.label.reason} />
         ))}
-      {tab === "multimodal" && <UnconfiguredState title="多模态数据覆盖分析" reason={snap.multimodal.reason} />}
+      {tab === "multimodal" && <UnconfiguredState title="多模态数据覆盖分析" reason={liveSnap.multimodal.reason} />}
       {tab === "preview" && (
         <section className={panel}>
           <h3 className="text-sm font-medium text-on-surface">特征目录预览</h3>
@@ -313,7 +367,7 @@ export function MetricsSnapshotViewer({
                 </tr>
               </thead>
               <tbody>
-                {snap.feature_catalog.map((f) => (
+                {liveSnap.feature_catalog.map((f) => (
                   <tr key={f.field_id} className="border-t border-outline-variant/30">
                     <td className="px-2 py-1">
                       {f.label}
@@ -326,9 +380,9 @@ export function MetricsSnapshotViewer({
               </tbody>
             </table>
           </div>
-          {snap.notes?.length ? (
+          {liveSnap.notes?.length ? (
             <ul className="list-disc space-y-1 pl-5 text-xs text-outline">
-              {snap.notes.map((n) => (
+              {liveSnap.notes.map((n) => (
                 <li key={n}>{n}</li>
               ))}
             </ul>

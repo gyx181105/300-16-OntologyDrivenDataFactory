@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { apiClient } from "@/api/client"
 import type { MetricsSnapshot } from "@/components/dataset-metrics"
+import { useDatasets } from "@/hooks/use-datasets"
 import { MetricsSnapshotViewer } from "./MetricsSnapshotViewer"
 
 type Field = { field_id: string; label: string; name: string; role: string }
@@ -23,6 +24,8 @@ export function TrainingAnalyticsPanel({ projectId, datasetId }: { projectId: st
   const [label, setLabel] = useState("")
   const [focus, setFocus] = useState("")
   const [ratio, setRatio] = useState(70)
+  const datasets = useDatasets(projectId)
+  const dataset = datasets.data?.find((d) => d.id === datasetId)
 
   const configQuery = useQuery({
     queryKey: [base, "config", "analytics"],
@@ -126,9 +129,15 @@ export function TrainingAnalyticsPanel({ projectId, datasetId }: { projectId: st
       {snap && (
         <MetricsSnapshotViewer
           snap={snap}
-          onFocusFeature={(fieldId) => {
+          overviewMeta={{
+            title: "训练数据集分析总览",
+            subtitle: dataset?.name || datasetId,
+            version: snap.version,
+            badge: snap.mode === "preview" || snap.notes?.some((n) => /演示|demo/i.test(n)) ? "演示数据" : null,
+          }}
+          onFocusFeature={async (fieldId) => {
             setFocus(fieldId)
-            analytics.mutate({ focus_feature: fieldId })
+            return analytics.mutateAsync({ focus_feature: fieldId })
           }}
         />
       )}

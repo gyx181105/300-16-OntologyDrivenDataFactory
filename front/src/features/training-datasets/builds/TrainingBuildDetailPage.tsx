@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { apiClient } from "@/api/client"
@@ -66,6 +67,16 @@ export function TrainingBuildDetailPage({ mode }: { mode: "detail" | "quality" }
   })
 
   const metrics = detail.data?.metrics
+  const [liveMetrics, setLiveMetrics] = useState<MetricsSnapshot | null>(null)
+  // Only reset when switching builds — do not clobber a focused recompute with the saved snapshot.
+  useEffect(() => {
+    setLiveMetrics(null)
+  }, [buildId])
+  const displayMetrics = liveMetrics || metrics
+  const analyticsBase =
+    projectId && datasetId
+      ? `/projects/${encodeURIComponent(projectId)}/datasets/${encodeURIComponent(datasetId)}/training`
+      : ""
   const title = mode === "quality" ? "质量指标" : "训练集详情"
 
   return (
@@ -154,14 +165,37 @@ export function TrainingBuildDetailPage({ mode }: { mode: "detail" | "quality" }
         </div>
       )}
 
-      {scoped && detail.data && metrics && mode === "quality" && (
+      {scoped && detail.data && displayMetrics && mode === "quality" && (
         <div className="space-y-4 px-1">
           <section className={panel}>
             <p className="text-xs uppercase tracking-wide text-outline">Dataset Analytics</p>
             <h2 className="text-base font-semibold text-on-surface">{detail.data.name} · 质量指标</h2>
             <p className="text-sm text-on-surface-variant">与「数据集分析」同一套 Metrics Engine 快照：总览 / 可视化 / 特征 / 质量等。</p>
           </section>
-          <MetricsSnapshotViewer snap={metrics} defaultTab="quality" />
+          <MetricsSnapshotViewer
+            snap={displayMetrics}
+            defaultTab="quality"
+            overviewMeta={{
+              title: "训练数据集分析总览",
+              subtitle: detail.data.name,
+              version: displayMetrics.version,
+              badge: detail.data.status === "demo" || /演示|demo/i.test(detail.data.name) ? "演示数据" : null,
+            }}
+            onFocusFeature={async (fieldId) => {
+              const cfg = detail.data.config || {}
+              const res = await apiClient.post<MetricsSnapshot>(`${analyticsBase}/analytics`, {
+                mode: detail.data.mode || cfg.mode || "static",
+                entity_field: cfg.entity_field,
+                features: cfg.features || [],
+                label: cfg.label || null,
+                train_percent: cfg.train_percent ?? 70,
+                feature_roles: cfg.feature_roles || {},
+                focus_feature: fieldId,
+              })
+              setLiveMetrics(res.data)
+              return res.data
+            }}
+          />
         </div>
       )}
     </WorkspaceLayout>

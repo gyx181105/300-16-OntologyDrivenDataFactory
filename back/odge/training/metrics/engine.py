@@ -9,7 +9,7 @@ from statistics import median
 import numpy as np
 import pyarrow as pa
 
-from odge.training.visualize import _as_float, _present, build_viz
+from odge.training.visualize import _as_float, _present, build_missing_matrix, build_viz
 
 ACTIVE_MODES = ("static", "self_supervised", "supervised")
 
@@ -105,30 +105,6 @@ def _feature_distribution(values, arrow_type, label, field_id):
             "p95": round(float(np.quantile(lengths, 0.95)), 2) if lengths else 0,
             "max": max(lengths) if lengths else 0,
         },
-    }
-
-
-def _missing_matrix(table, allowed, features, keys, groups, *, max_rows=40, max_cols=16):
-    cols = features[:max_cols]
-    sample_keys = keys[:max_rows]
-    cells = []
-    for r, k in enumerate(sample_keys):
-        i = groups[k][0]
-        row = []
-        for c, fid in enumerate(cols):
-            ok = _present(table.column(allowed[fid]["ordinal"])[i].as_py())
-            row.append(1 if ok else 0)
-            cells.append({"r": r, "c": c, "observed": ok})
-    return {
-        "entity_ids": sample_keys,
-        "features": [
-            {"field_id": fid, "label": allowed[fid].get("label") or allowed[fid].get("name") or fid}
-            for fid in cols
-        ],
-        "grid": [[1 if _present(table.column(allowed[fid]["ordinal"])[groups[k][0]].as_py()) else 0 for fid in cols] for k in sample_keys],
-        "sampled_rows": len(sample_keys),
-        "sampled_cols": len(cols),
-        "note": f"抽样展示 · {len(sample_keys)} × {len(cols)}",
     }
 
 
@@ -251,9 +227,24 @@ def compute_metrics(table: pa.Table, fields: list, config: dict) -> dict:
     ontology_coverage = 1.0  # only confirmed fields enter analysis
     entity_isolation = 1.0 if multi_row_entities == 0 else round(1 - multi_row_entities / n, 4)
 
-    focus = config.get("focus_feature")
-    if focus not in features:
+    requested_focus = config.get("focus_feature")
+    if isinstance(requested_focus, str):
+        requested_focus = requested_focus.strip() or None
+    focus = requested_focus
+    if focus not in allowed:
+        # Allow selecting by display label when clients send labels by mistake.
+        label_hits = [
+            fid
+            for fid in features
+            if (allowed[fid].get("label") or allowed[fid].get("name")) == focus
+        ]
+        focus = label_hits[0] if len(label_hits) == 1 else None
+    if focus == entity or (label and focus == label):
+        focus = None
+    if focus not in allowed:
         focus = features[0]
+    if focus not in cols:
+        cols[focus] = table.column(allowed[focus]["ordinal"]).to_pylist()
     focus_values = [cols[focus][groups[k][0]] for k in keys]
     distribution = _feature_distribution(
         focus_values,
@@ -261,9 +252,19 @@ def compute_metrics(table: pa.Table, fields: list, config: dict) -> dict:
         allowed[focus].get("label") or allowed[focus].get("name") or focus,
         focus,
     )
+    distribution["requested_field_id"] = requested_focus
+    focus_labels = {
+        allowed[focus].get("label"),
+        allowed[focus].get("name"),
+        focus,
+    }
+    # True only when we ignored the request and fell back to features[0]
+    distribution["resolved_from_fallback"] = bool(
+        requested_focus and requested_focus not in focus_labels and requested_focus != focus
+    )
 
     viz = build_viz(table, allowed, features, label, keys, groups, splits, roles)
-    matrix = _missing_matrix(table, allowed, features, keys, groups)
+    matrix = viz.get("missing_matrix") or build_missing_matrix(table, allowed, features, keys, groups)
     safety = _safety_scan(allowed, features, label)
 
     # label metrics

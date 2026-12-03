@@ -27,6 +27,78 @@ def _labels(allowed, field_ids):
     return {fid: allowed[fid].get("label") or allowed[fid].get("name") or fid for fid in field_ids}
 
 
+def build_missing_matrix(table, allowed, features, keys, groups, *, max_rows=60, max_cols=None):
+    """Missing Value Matrix: all selected features as columns; sample rows.
+
+    Columns = every confirmed training feature (unless max_cols caps them).
+    Ordered by missing rate (high → low) so sparse fields are easy to spot.
+    Rows remain sampled for readability; prefer entities that have missing cells.
+    """
+    usable = [fid for fid in features if fid in allowed]
+    if not usable or not keys:
+        return {
+            "entity_ids": [],
+            "features": [],
+            "grid": [],
+            "sampled_rows": 0,
+            "sampled_cols": 0,
+            "note": "抽样展示 · 0 × 0",
+        }
+
+    miss_counts = []
+    for fid in usable:
+        col = table.column(allowed[fid]["ordinal"])
+        miss = sum(not _present(col[groups[k][0]].as_py()) for k in keys)
+        miss_counts.append((miss, fid))
+    miss_counts.sort(key=lambda t: (-t[0], t[1]))
+    cols = [fid for _, fid in miss_counts]
+    if max_cols is not None:
+        cols = cols[: max(1, int(max_cols))]
+
+    def row_missing_count(k: str) -> int:
+        i = groups[k][0]
+        return sum(not _present(table.column(allowed[fid]["ordinal"])[i].as_py()) for fid in cols)
+
+    scored = [(row_missing_count(k), k) for k in keys]
+    scored.sort(key=lambda t: (-t[0], t[1]))
+    with_miss = [k for m, k in scored if m > 0]
+    complete = [k for m, k in scored if m == 0]
+    sample_keys = with_miss[:max_rows]
+    if len(sample_keys) < max_rows:
+        sample_keys.extend(complete[: max_rows - len(sample_keys)])
+    sample_keys = sample_keys[:max_rows]
+
+    grid = []
+    for k in sample_keys:
+        i = groups[k][0]
+        grid.append(
+            [1 if _present(table.column(allowed[fid]["ordinal"])[i].as_py()) else 0 for fid in cols]
+        )
+
+    miss_cells = sum(1 for row in grid for v in row if not v)
+    total_cells = max(1, len(grid) * max(1, len(cols)))
+    all_features = len(cols) >= len(usable)
+    note = (
+        f"{'全部特征' if all_features else '部分特征'} · 抽样 {len(sample_keys)} 行 × {len(cols)} 列"
+    )
+    if miss_cells == 0:
+        note += " · 当前样本中均完整"
+    else:
+        note += f" · 缺失格 {miss_cells}/{total_cells}"
+
+    return {
+        "entity_ids": sample_keys,
+        "features": [
+            {"field_id": fid, "label": allowed[fid].get("label") or allowed[fid].get("name") or fid}
+            for fid in cols
+        ],
+        "grid": grid,
+        "sampled_rows": len(sample_keys),
+        "sampled_cols": len(cols),
+        "note": note,
+    }
+
+
 def _numeric_matrix(table, allowed, features, row_indices, max_features=24):
     scored = []
     for fid in features:
@@ -269,6 +341,8 @@ def build_viz(table, allowed, features, label, keys, groups, splits, roles):
                 "note": "无可用标签时用方差作显著性近似，非正式 SHAP。",
             }
 
+    missing_matrix = build_missing_matrix(table, allowed, features, keys, groups)
+
     return {
         "split_counts": [
             {"split": "train", "count": len(splits.get("train", []))},
@@ -286,4 +360,5 @@ def build_viz(table, allowed, features, label, keys, groups, splits, roles):
         "correlation": correlation,
         "pca": pca,
         "importance_proxy": importance,
+        "missing_matrix": missing_matrix,
     }

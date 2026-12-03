@@ -16,7 +16,7 @@ export function QualityChecks({ checks }: { checks: QualityCheck[] }) {
         const ratio = c.value == null ? null : clamp01(c.value)
         return (
           <div key={c.id} className="flex items-center gap-3 text-sm">
-            <div className="w-36 shrink-0 text-on-surface-variant">{c.label}</div>
+            <div className="w-36 shrink-0 text-on-surface-variant sm:w-40">{c.label}</div>
             <div className="h-2 flex-1 overflow-hidden rounded bg-surface-container-high/50">
               {ratio != null ? (
                 <div

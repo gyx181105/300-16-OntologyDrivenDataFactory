@@ -42,3 +42,27 @@ def test_metrics_rejects_unconfirmed():
     f[1]["review"] = "pending"
     with pytest.raises(ValueError):
         compute_metrics(t, f, c)
+
+
+def test_metrics_focus_feature_switches_distribution():
+    t, f, c = fixture()
+    c["focus_feature"] = "f2"
+    snap = compute_metrics(t, f, c)
+    dist = snap["feature_distribution"]
+    assert dist["field_id"] == "f2"
+    assert dist["kind"] == "categorical"
+    assert dist["resolved_from_fallback"] is False
+    assert {row["value"] for row in dist["categories"]} == {"m", "f"}
+
+
+def test_metrics_focus_by_label_and_fallback():
+    t, f, c = fixture()
+    c["focus_feature"] = "y"  # label of f2
+    snap = compute_metrics(t, f, c)
+    assert snap["feature_distribution"]["field_id"] == "f2"
+    assert snap["feature_distribution"]["resolved_from_fallback"] is False
+
+    c["focus_feature"] = "not-a-field"
+    snap2 = compute_metrics(t, f, c)
+    assert snap2["feature_distribution"]["field_id"] == "f1"
+    assert snap2["feature_distribution"]["resolved_from_fallback"] is True

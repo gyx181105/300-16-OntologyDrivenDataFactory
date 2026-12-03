@@ -53,6 +53,8 @@ export type MetricsSnapshot = {
     categories?: { value: string; count: number }[]
     cardinality?: number
     length_stats?: Record<string, number>
+    requested_field_id?: string | null
+    resolved_from_fallback?: boolean
   }
   missing_matrix: {
     entity_ids: string[]
