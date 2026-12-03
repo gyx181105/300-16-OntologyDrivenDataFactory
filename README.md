@@ -6,6 +6,8 @@
 
 **数据模型价值实验室**
 
+本仓库包含 **ODGE（Ontology-Driven Data Factory）**：以 LLM 本体构建为业务语义入口、以确定性治理执行为核心的高质量数据集生产平台。USTS 固定规则语义分类器已退役；详见 [`docs/USTS_RETIREMENT_REPORT.md`](docs/USTS_RETIREMENT_REPORT.md) 与 [`docs/ARCHITECTURE_SEMANTIC_CORE.md`](docs/ARCHITECTURE_SEMANTIC_CORE.md)。
+
 DMV.lab 是一家专注于「数据价值释放与行业模型落地」的人工智能实验室，致力于构建以数据与模型为核心的新一代智能基础设施。
 
 ## 我们相信
