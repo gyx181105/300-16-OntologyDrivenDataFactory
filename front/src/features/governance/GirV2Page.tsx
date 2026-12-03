@@ -129,32 +129,6 @@ function hasOps(ops: PolicyOps) {
   )
 }
 
-function toPolicyOps(ops: {
-  normalize: PolicyOps["normalize"] | "lower" | "upper" | null
-  cast: PolicyOps["cast"]
-  required: boolean
-  required_fields?: string[] | null
-  unique?: boolean
-  unique_fields?: string[] | null
-  accepted_values?: string[] | null
-  redact: boolean
-}): PolicyOps {
-  return {
-    normalize: ops.normalize === "trim" ? "trim" : null,
-    cast: ops.cast,
-    required: ops.required,
-    required_fields: ops.required_fields?.length
-      ? [...ops.required_fields]
-      : null,
-    unique: Boolean(ops.unique),
-    unique_fields: ops.unique_fields?.length ? [...ops.unique_fields] : null,
-    accepted_values: ops.accepted_values?.length
-      ? [...ops.accepted_values]
-      : null,
-    redact: ops.redact,
-  }
-}
-
 function fieldLookup(bindings: PromoteResult["bindings"]) {
   const exact = new Map<string, string>()
   const folded = new Map<string, string>()

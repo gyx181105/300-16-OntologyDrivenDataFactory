@@ -22,11 +22,6 @@ export const productionSteps: JourneyStep[] = [
     hint: "规则包驱动治理计划并执行",
   },
   { path: "/exports", title: "数据资产", hint: "登记治理产物，下载并回看来源" },
-  {
-    path: "/learning-factory",
-    title: "持续学习",
-    hint: "重新构建样本，检查知识回流并导出",
-  },
 ]
 
 export const JOB_STATUS_LABEL: Record<string, string> = {
@@ -37,7 +32,7 @@ export const JOB_STATUS_LABEL: Record<string, string> = {
   failed: "失败",
 }
 
-/** 六步完成态：done / current / todo（学习步不标假完成） */
+/** 五步完成态：done / current / todo */
 export function stepTones(
   steps: JourneyStep[],
   p: ProductionProgress | undefined,
@@ -51,7 +46,6 @@ export function stepTones(
     reviewed > 0 || (p?.mapped ?? 0) > 0,
     Boolean(job),
     Boolean(p?.latest_job_registered || (p?.asset_count ?? 0) > 0),
-    false,
   ]
   const firstOpen = flags.findIndex((ok) => !ok)
   return steps.map((_, i) => {
@@ -70,7 +64,7 @@ export function journeyNext(
   }
   if (job?.status === "validated") {
     if (p.latest_job_registered) {
-      return { path: "/learning-factory", title: "查看训练样本与知识回流" }
+      return { path: "/exports", title: "查看已注册数据资产" }
     }
     return {
       path: "/exports",
@@ -103,7 +97,7 @@ export function journeyGap(p: ProductionProgress): string {
     return "治理已完成，可将产物注册为数据资产。"
   }
   if (job.status === "validated" && p.latest_job_registered) {
-    return "资产已注册，可进入持续学习查看样本与知识回流。"
+    return "资产已注册，可在数据资产中心查看与导出。"
   }
   return `最近治理任务：${JOB_STATUS_LABEL[job.status] ?? job.status}。`
 }

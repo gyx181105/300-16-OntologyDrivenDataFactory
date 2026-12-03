@@ -6,7 +6,6 @@ import { DatasetSelector } from "@/features/metadata/DatasetSelector"
 import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/common/ErrorState"
 import { apiClient } from "@/api/client"
-import { getAlignment } from "@/api/ontology"
 import { getRulePack, removeRuleItem, saveRulePack, upsertRuleItem } from "./store"
 import {
   describeRuleOps,
@@ -317,7 +316,6 @@ function LibraryEditor({
   const pack = useMemo(() => getRulePack(packId), [packId, tick])
   const [fields, setFields] = useState<FieldRow[]>([])
   const [policies, setPolicies] = useState<Record<string, FieldPolicy>>({})
-  const [source, setSource] = useState<"draft" | "alignment" | null>(null)
   const [search, setSearch] = useState("")
   const [message, setMessage] = useState("")
   const [versionDraft, setVersionDraft] = useState(() => pack?.version ?? "0.1.0")
@@ -358,7 +356,7 @@ function LibraryEditor({
                 result.business_names?.[f.field_id] || m?.business_name || "",
             }
           })
-          return { rows, source: "draft" as const }
+          return { rows }
         }
       } catch (error: unknown) {
         const status =
@@ -366,35 +364,19 @@ function LibraryEditor({
           (error as { response?: { status?: number } })?.response?.status
         if (status !== 404) throw error
       }
-      const alignment = await getAlignment(projectId, datasetId)
-      const rows: FieldRow[] = alignment.fields
-        .filter((f) => f.status === "proposed" && f.proposed_concept_id)
-        .map((f) => ({
-          field_id: f.field_id,
-          name: f.physical_name,
-          physical_type: f.physical_type,
-          concept_id: f.proposed_concept_id,
-          concept_label: f.proposed_concept_id ?? undefined,
-        }))
-      return { rows, source: "alignment" as const }
+      throw new Error("缺少整表本体草案。请先在智能语义工作台生成并审核本体后再配置治理规则。")
     },
-    onSuccess: ({ rows, source: src }) => {
+    onSuccess: ({ rows }) => {
       setFields(rows)
-      setSource(src)
       const current = getRulePack(packId)
       setPolicies(current ? hydratePolicies(current, rows) : {})
-      setMessage(
-        src === "draft"
-          ? `已从整表本体草案加载 ${rows.length} 个字段`
-          : `已从对齐建议加载 ${rows.length} 个有映射字段`,
-      )
+      setMessage(`已从整表本体草案加载 ${rows.length} 个字段`)
     },
   })
 
   useEffect(() => {
     setFields([])
     setPolicies({})
-    setSource(null)
     setMessage("")
   }, [projectId, datasetId, packId])
 

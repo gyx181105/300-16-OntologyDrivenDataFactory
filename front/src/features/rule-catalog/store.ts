@@ -1,5 +1,4 @@
 import {
-  emptyRuleOps,
   type QualityDimKey,
   type RuleItem,
   type RulePack,

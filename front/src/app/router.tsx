@@ -231,7 +231,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
       // Semantic Intelligence
       // ------------------------------------------------
     
-      { id: "cognitive-v2", path: "/cognitive-v2", title: "智能语义工作台", titleEn: "HEAE 2.0", description: "多证据语义仲裁", group: "intelligence", icon: BrainCircuit, status: "partial" },
+      { id: "cognitive-v2", path: "/cognitive-v2", title: "智能语义工作台", titleEn: "LLM Ontology", description: "LLM 整表本体构建与字段映射审核", group: "intelligence", icon: BrainCircuit, status: "partial" },
       {
         id: "ontology",
         path: "/ontology",
