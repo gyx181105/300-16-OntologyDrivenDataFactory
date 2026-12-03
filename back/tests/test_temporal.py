@@ -74,3 +74,54 @@ def test_review_rejects_non_time_reference():
         validate_mapping(fields, mappings)
     mappings[0]["kind"] = "time"
     assert validate_mapping(fields, mappings)[1]["status"] == "reviewed"
+
+
+def test_hydrate_fills_legacy_draft_without_temporal_roles():
+    from app.services.temporal import hydrate_draft_temporal
+
+    result = {
+        "fields": [
+            {"field_id": "a", "name": "基线_birth_date", "physical_type": "string", "examples": []},
+            {"field_id": "b", "name": "术前AFP", "physical_type": "decimal", "examples": [1]},
+            {"field_id": "c", "name": "patient_sn", "physical_type": "string", "examples": ["P1"]},
+        ],
+        "draft": {
+            "concepts": [],
+            "mappings": [
+                {"field_id": "a", "concept_id": None, "description": "出生日期"},
+                {"field_id": "b", "concept_id": None, "description": "术前指标"},
+                {"field_id": "c", "concept_id": None, "description": "编号"},
+            ],
+        },
+        "business_names": {"a": "基线出生日期"},
+    }
+    hydrated = hydrate_draft_temporal(result)
+    roles = {m["field_id"]: m["temporal_role"] for m in hydrated["draft"]["mappings"]}
+    assert roles == {"a": "anchor", "b": "timed", "c": "none"}
+    assert hydrated["draft"]["mappings"][0]["phase"] == "baseline"
+    assert hydrated["draft"]["mappings"][1]["phase"] == "preoperative"
+
+
+def test_hydrate_keeps_existing_llm_temporal_roles():
+    from app.services.temporal import hydrate_draft_temporal
+
+    result = {
+        "fields": [{"field_id": "a", "name": "birth_date", "examples": ["2020-01-01"]}],
+        "draft": {
+            "mappings": [
+                {
+                    "field_id": "a",
+                    "concept_id": None,
+                    "description": "x",
+                    "temporal_role": "none",
+                }
+            ]
+        },
+    }
+    # Explicit none with no other temporal roles → still hydrates from heuristics.
+    hydrated = hydrate_draft_temporal(result)
+    assert hydrated["draft"]["mappings"][0]["temporal_role"] == "anchor"
+
+    result["draft"]["mappings"][0]["temporal_role"] = "anchor"
+    kept = hydrate_draft_temporal(result)
+    assert kept["draft"]["mappings"][0]["temporal_role"] == "anchor"

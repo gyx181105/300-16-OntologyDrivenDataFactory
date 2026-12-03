@@ -1,48 +1,81 @@
-"use client";
+"use client"
 
 /**
  * 本体字段映射表 —— 显示/轻编辑组件。
- * 用对照表表达「原始字段 → 业务名称 → 所属概念 → 语义定义」，
- * 适合批量审核；不含生成任务与 API。
+ * 对照「原始字段 → 业务名称 → 概念 → 时间语义 → 定义」，适合批量审核。
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react"
 import type {
   MappingConcept,
   MappingRow,
   MappingStatus,
   OntologyFieldMappingChange,
-} from "./types";
-import "./ontology-field-mapping.css";
+  TemporalPhase,
+  TemporalRole,
+} from "./types"
+import "./ontology-field-mapping.css"
 
 export interface OntologyFieldMappingProps {
-  rows: MappingRow[];
-  concepts: MappingConcept[];
-  /** 受控；不传则内部自管 */
-  value?: MappingRow[];
-  onChange?: (rows: MappingRow[], change: OntologyFieldMappingChange) => void;
-  onConfirmPending?: (fieldIds: string[]) => void;
-  className?: string;
-  /** 只读演示 */
-  readOnly?: boolean;
-  /** 仅显示这些 field_id（图谱/看板筛选）；不传则显示全部 */
-  fieldIds?: ReadonlySet<string> | null;
+  rows: MappingRow[]
+  concepts: MappingConcept[]
+  value?: MappingRow[]
+  onChange?: (rows: MappingRow[], change: OntologyFieldMappingChange) => void
+  onConfirmPending?: (fieldIds: string[]) => void
+  className?: string
+  readOnly?: boolean
+  fieldIds?: ReadonlySet<string> | null
 }
 
 const STATUS_LABEL: Record<MappingStatus, string> = {
   pending: "待审核",
   confirmed: "已确认",
   rejected: "已拒绝",
-};
+}
+
+const ROLE_LABEL: Record<TemporalRole, string> = {
+  none: "非时间",
+  anchor: "时间锚点",
+  timed: "相对时间",
+}
+
+const PHASE_LABEL: Record<TemporalPhase, string> = {
+  baseline: "基线",
+  preoperative: "术前",
+  postoperative: "术后",
+  followup: "随访",
+}
+
+const PHASES: TemporalPhase[] = [
+  "baseline",
+  "preoperative",
+  "postoperative",
+  "followup",
+]
+
+type RowFilter = "all" | MappingStatus | "temporal" | "unlinked"
 
 function isConfirmable(row: MappingRow): boolean {
   return Boolean(
     row.business_name.trim() && row.concept_id && row.description.trim(),
-  );
+  )
 }
 
 function examplesText(row: MappingRow): string {
-  if (!row.examples?.length) return "无示例";
-  return row.examples.map(String).join(" · ");
+  if (!row.examples?.length) return "无示例"
+  return row.examples.map(String).join(" · ")
+}
+
+function temporalSummary(
+  row: MappingRow,
+  names: Map<string, string>,
+): string {
+  if (row.temporal_role === "none") return "—"
+  if (row.temporal_role === "anchor") return "时间锚点"
+  const phase = row.phase ? PHASE_LABEL[row.phase] : "阶段未定"
+  const ref = row.time_ref
+    ? `→ ${names.get(row.time_ref) ?? row.time_ref}`
+    : "未挂接"
+  return `${phase} · ${ref}`
 }
 
 export function OntologyFieldMapping({
@@ -55,137 +88,148 @@ export function OntologyFieldMapping({
   readOnly = false,
   fieldIds = null,
 }: OntologyFieldMappingProps) {
-  const [inner, setInner] = useState(rows);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | MappingStatus>("all");
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const selectAllRef = useRef<HTMLInputElement>(null);
+  const [inner, setInner] = useState(rows)
+  const [search, setSearch] = useState("")
+  const [filter, setFilter] = useState<RowFilter>("all")
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const selectAllRef = useRef<HTMLInputElement>(null)
 
-  const data = value ?? inner;
+  const data = value ?? inner
+  const names = useMemo(
+    () => new Map(data.map((row) => [row.field_id, row.name])),
+    [data],
+  )
+  const anchors = useMemo(
+    () => data.filter((row) => row.temporal_role === "anchor"),
+    [data],
+  )
 
   const commit = (
     next: MappingRow[],
     change: OntologyFieldMappingChange,
   ) => {
-    if (value == null) setInner(next);
-    onChange?.(next, change);
-  };
+    if (value == null) setInner(next)
+    onChange?.(next, change)
+  }
 
   const patchRow = (
     fieldId: string,
     patch: OntologyFieldMappingChange["patch"],
   ) => {
-    if (readOnly) return;
-    const next = data.map((row) =>
-      row.field_id === fieldId ? { ...row, ...patch } : row,
-    );
-    commit(next, { field_id: fieldId, patch });
-  };
+    if (readOnly) return
+    const next = data.map((row) => {
+      if (row.field_id !== fieldId) return row
+      const merged = { ...row, ...patch }
+      if (merged.temporal_role !== "timed") {
+        merged.time_ref = null
+        if (merged.temporal_role === "none") merged.phase = null
+      }
+      return merged
+    })
+    commit(next, { field_id: fieldId, patch })
+  }
 
   const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim().toLowerCase()
     return data.filter((row) => {
-      if (fieldIds && !fieldIds.has(row.field_id)) return false;
-      if (filter !== "all" && row.status !== filter) return false;
-      if (!q) return true;
-      const hay = `${row.name} ${row.business_name} ${row.description}`.toLowerCase();
-      return hay.includes(q);
-    });
-  }, [data, fieldIds, filter, search]);
+      if (fieldIds && !fieldIds.has(row.field_id)) return false
+      if (filter === "temporal" && row.temporal_role === "none") return false
+      if (
+        filter === "unlinked" &&
+        !(row.temporal_role === "timed" && !row.time_ref)
+      ) {
+        return false
+      }
+      if (
+        filter !== "all" &&
+        filter !== "temporal" &&
+        filter !== "unlinked" &&
+        row.status !== filter
+      ) {
+        return false
+      }
+      if (!q) return true
+      const hay =
+        `${row.name} ${row.business_name} ${row.description} ${temporalSummary(row, names)}`.toLowerCase()
+      return hay.includes(q)
+    })
+  }, [data, fieldIds, filter, search, names])
 
   const visibleIds = useMemo(
     () => visible.map((row) => row.field_id),
     [visible],
-  );
+  )
 
-  // 筛选变化后丢掉不可见行的勾选，避免误操作
   useEffect(() => {
-    const allowed = new Set(visibleIds);
+    const allowed = new Set(visibleIds)
     setSelected((prev) => {
-      let changed = false;
-      const next = new Set<string>();
+      let changed = false
+      const next = new Set<string>()
       for (const id of prev) {
-        if (allowed.has(id)) next.add(id);
-        else changed = true;
+        if (allowed.has(id)) next.add(id)
+        else changed = true
       }
-      return changed ? next : prev;
-    });
-  }, [visibleIds]);
+      return changed ? next : prev
+    })
+  }, [visibleIds])
 
   const selectedVisible = useMemo(
     () => visible.filter((row) => selected.has(row.field_id)),
     [visible, selected],
-  );
+  )
 
   const allVisibleSelected =
-    visible.length > 0 && selectedVisible.length === visible.length;
+    visible.length > 0 && selectedVisible.length === visible.length
   const someVisibleSelected =
-    selectedVisible.length > 0 && selectedVisible.length < visible.length;
+    selectedVisible.length > 0 && selectedVisible.length < visible.length
 
   useEffect(() => {
     if (selectAllRef.current) {
-      selectAllRef.current.indeterminate = someVisibleSelected;
+      selectAllRef.current.indeterminate = someVisibleSelected
     }
-  }, [someVisibleSelected]);
+  }, [someVisibleSelected])
 
   const stats = useMemo(() => {
-    const confirmed = data.filter((r) => r.status === "confirmed").length;
-    const rejected = data.filter((r) => r.status === "rejected").length;
-    const pending = data.filter((r) => r.status === "pending").length;
-    return { confirmed, rejected, pending, total: data.length };
-  }, [data]);
+    const confirmed = data.filter((r) => r.status === "confirmed").length
+    const rejected = data.filter((r) => r.status === "rejected").length
+    const pending = data.filter((r) => r.status === "pending").length
+    const temporal = data.filter((r) => r.temporal_role !== "none").length
+    const unlinked = data.filter(
+      (r) => r.temporal_role === "timed" && !r.time_ref,
+    ).length
+    return { confirmed, rejected, pending, total: data.length, temporal, unlinked }
+  }, [data])
 
-  const confirmableSelected = selectedVisible.filter(isConfirmable);
+  const confirmableSelected = selectedVisible.filter(isConfirmable)
 
   const toggleRow = (fieldId: string) => {
     setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(fieldId)) next.delete(fieldId);
-      else next.add(fieldId);
-      return next;
-    });
-  };
+      const next = new Set(prev)
+      if (next.has(fieldId)) next.delete(fieldId)
+      else next.add(fieldId)
+      return next
+    })
+  }
 
   const toggleSelectAllVisible = () => {
     if (allVisibleSelected) {
-      setSelected(new Set());
-      return;
+      setSelected(new Set())
+      return
     }
-    setSelected(new Set(visibleIds));
-  };
+    setSelected(new Set(visibleIds))
+  }
 
   const applyStatusToIds = (ids: string[], status: MappingStatus) => {
-    if (readOnly || !ids.length) return;
-    const idSet = new Set(ids);
+    if (readOnly || !ids.length) return
+    const idSet = new Set(ids)
     const next = data.map((row) =>
       idSet.has(row.field_id) ? { ...row, status } : row,
-    );
-    commit(next, { field_id: ids[0]!, patch: { status } });
-    if (status === "confirmed") onConfirmPending?.(ids);
-  };
+    )
+    commit(next, { field_id: ids[0]!, patch: { status } })
+    if (status === "confirmed") onConfirmPending?.(ids)
+  }
 
-  const confirmSelected = () => {
-    applyStatusToIds(
-      confirmableSelected.map((r) => r.field_id),
-      "confirmed",
-    );
-  };
-
-  const rejectSelected = () => {
-    applyStatusToIds(
-      selectedVisible.map((r) => r.field_id),
-      "rejected",
-    );
-  };
-
-  const pendingSelected = () => {
-    applyStatusToIds(
-      selectedVisible.map((r) => r.field_id),
-      "pending",
-    );
-  };
-
-  const colCount = readOnly ? 6 : 7;
+  const colCount = readOnly ? 7 : 8
 
   return (
     <div className={["ofd", "ofd-shell", className].filter(Boolean).join(" ")}>
@@ -198,7 +242,10 @@ export function OntologyFieldMapping({
             待审核 <strong>{stats.pending}</strong>
           </span>
           <span>
-            已拒绝 <strong>{stats.rejected}</strong>
+            时间相关 <strong>{stats.temporal}</strong>
+          </span>
+          <span>
+            未挂接 <strong>{stats.unlinked}</strong>
           </span>
           {!readOnly && selectedVisible.length > 0 && (
             <span>
@@ -216,13 +263,15 @@ export function OntologyFieldMapping({
           <select
             className="ofd-select"
             value={filter}
-            onChange={(e) => setFilter(e.target.value as typeof filter)}
+            onChange={(e) => setFilter(e.target.value as RowFilter)}
             aria-label="按状态筛选"
           >
             <option value="all">全部状态</option>
             <option value="pending">待审核</option>
             <option value="confirmed">已确认</option>
             <option value="rejected">已拒绝</option>
+            <option value="temporal">时间相关</option>
+            <option value="unlinked">未挂接时间</option>
           </select>
           {!readOnly && (
             <>
@@ -230,13 +279,11 @@ export function OntologyFieldMapping({
                 type="button"
                 className="ofd-btn"
                 disabled={!confirmableSelected.length}
-                onClick={confirmSelected}
-                title={
-                  !selectedVisible.length
-                    ? "请先勾选字段"
-                    : !confirmableSelected.length
-                      ? "所选字段需填完整业务名称、概念与定义后才能确认"
-                      : `确认已选 ${confirmableSelected.length} 条`
+                onClick={() =>
+                  applyStatusToIds(
+                    confirmableSelected.map((r) => r.field_id),
+                    "confirmed",
+                  )
                 }
               >
                 批量确认
@@ -245,11 +292,11 @@ export function OntologyFieldMapping({
                 type="button"
                 className="ofd-btn"
                 disabled={!selectedVisible.length}
-                onClick={rejectSelected}
-                title={
-                  !selectedVisible.length
-                    ? "请先勾选字段"
-                    : `拒绝已选 ${selectedVisible.length} 条`
+                onClick={() =>
+                  applyStatusToIds(
+                    selectedVisible.map((r) => r.field_id),
+                    "rejected",
+                  )
                 }
               >
                 批量拒绝
@@ -258,11 +305,11 @@ export function OntologyFieldMapping({
                 type="button"
                 className="ofd-btn"
                 disabled={!selectedVisible.length}
-                onClick={pendingSelected}
-                title={
-                  !selectedVisible.length
-                    ? "请先勾选字段"
-                    : `设为待审 ${selectedVisible.length} 条`
+                onClick={() =>
+                  applyStatusToIds(
+                    selectedVisible.map((r) => r.field_id),
+                    "pending",
+                  )
                 }
               >
                 批量待审
@@ -273,7 +320,7 @@ export function OntologyFieldMapping({
       </div>
 
       <p className="ofd-hint">
-        对照表：原始字段 → 业务名称 → 所属概念 → 语义定义。勾选后可批量改状态；点击单元格即可改；确认/拒绝只改状态，需由业务页统一保存。
+        字段业务语义（含时间角色）在同一张表审核。相对时间字段可挂接到时间锚点；不确定时保持未挂接。
       </p>
 
       <div className="ofd-table-wrap">
@@ -283,6 +330,7 @@ export function OntologyFieldMapping({
             <col className="ofd-col-field" />
             <col className="ofd-col-name" />
             <col className="ofd-col-concept" />
+            <col className="ofd-col-temporal" />
             <col className="ofd-col-desc" />
             <col className="ofd-col-status" />
             {!readOnly && <col className="ofd-col-actions" />}
@@ -299,13 +347,13 @@ export function OntologyFieldMapping({
                     disabled={!visible.length}
                     onChange={toggleSelectAllVisible}
                     aria-label="全选当前筛选"
-                    title="全选当前筛选"
                   />
                 </th>
               )}
               <th>原始字段</th>
               <th>业务名称</th>
               <th>所属概念</th>
+              <th>时间语义</th>
               <th>语义定义</th>
               <th>状态</th>
               {!readOnly && <th>操作</th>}
@@ -318,7 +366,7 @@ export function OntologyFieldMapping({
               </tr>
             )}
             {visible.map((row) => {
-              const checked = selected.has(row.field_id);
+              const checked = selected.has(row.field_id)
               return (
                 <tr
                   key={row.field_id}
@@ -392,6 +440,78 @@ export function OntologyFieldMapping({
                       </select>
                     )}
                   </td>
+                  <td>
+                    {readOnly ? (
+                      <span className="ofd-temporal-summary">
+                        {temporalSummary(row, names)}
+                      </span>
+                    ) : (
+                      <div className="ofd-temporal">
+                        <select
+                          className="ofd-cell-select"
+                          value={row.temporal_role}
+                          onChange={(e) =>
+                            patchRow(row.field_id, {
+                              temporal_role: e.target.value as TemporalRole,
+                              status: "pending",
+                            })
+                          }
+                          aria-label={`${row.name} 时间角色`}
+                        >
+                          {(Object.keys(ROLE_LABEL) as TemporalRole[]).map(
+                            (role) => (
+                              <option key={role} value={role}>
+                                {ROLE_LABEL[role]}
+                              </option>
+                            ),
+                          )}
+                        </select>
+                        {row.temporal_role === "timed" && (
+                          <>
+                            <select
+                              className="ofd-cell-select"
+                              value={row.phase ?? ""}
+                              onChange={(e) =>
+                                patchRow(row.field_id, {
+                                  phase: (e.target.value ||
+                                    null) as TemporalPhase | null,
+                                  status: "pending",
+                                })
+                              }
+                              aria-label={`${row.name} 阶段`}
+                            >
+                              <option value="">阶段未知</option>
+                              {PHASES.map((phase) => (
+                                <option key={phase} value={phase}>
+                                  {PHASE_LABEL[phase]}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              className="ofd-cell-select"
+                              value={row.time_ref ?? ""}
+                              onChange={(e) =>
+                                patchRow(row.field_id, {
+                                  time_ref: e.target.value || null,
+                                  status: "pending",
+                                })
+                              }
+                              aria-label={`${row.name} 时间来源`}
+                            >
+                              <option value="">未挂接</option>
+                              {anchors
+                                .filter((a) => a.field_id !== row.field_id)
+                                .map((a) => (
+                                  <option key={a.field_id} value={a.field_id}>
+                                    {a.business_name || a.name}
+                                  </option>
+                                ))}
+                            </select>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </td>
                   <td className="ofd-td-desc">
                     {readOnly ? (
                       row.description || "—"
@@ -455,11 +575,11 @@ export function OntologyFieldMapping({
                     </td>
                   )}
                 </tr>
-              );
+              )
             })}
           </tbody>
         </table>
       </div>
     </div>
-  );
+  )
 }

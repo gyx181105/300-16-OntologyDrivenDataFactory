@@ -132,7 +132,7 @@
 
 .ofd-table {
   width: 100%;
-  min-width: 960px;
+  min-width: 1180px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -141,22 +141,35 @@
   width: 40px;
 }
 .ofd-table col.ofd-col-field {
-  width: 16%;
+  width: 14%;
 }
 .ofd-table col.ofd-col-name {
-  width: 13%;
+  width: 11%;
 }
 .ofd-table col.ofd-col-concept {
-  width: 13%;
+  width: 11%;
 }
 .ofd-table col.ofd-col-desc {
-  width: 34%;
+  width: 22%;
+}
+.ofd-table col.ofd-col-temporal {
+  width: 18%;
 }
 .ofd-table col.ofd-col-status {
   width: 88px;
 }
 .ofd-table col.ofd-col-actions {
   width: 168px;
+}
+
+.ofd-temporal {
+  display: grid;
+  gap: 6px;
+}
+
+.ofd-temporal-summary {
+  color: var(--u-text-2);
+  font-size: 12px;
 }
 
 .ofd-th-check,

@@ -5,5 +5,7 @@ export type {
   MappingRow,
   MappingStatus,
   OntologyFieldMappingChange,
-} from "./types";
-export { demoConcepts, demoRows } from "./demo-data";
+  TemporalPhase,
+  TemporalRole,
+} from "./types"
+export { demoConcepts, demoRows } from "./demo-data"

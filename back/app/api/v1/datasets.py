@@ -957,10 +957,11 @@ def _serialize_sync_result(dataset, table, context, draft):
 
 
 def _generate_table_ontology(root, ontology_root, project_id, dataset, sample_limit):
+    from app.services.temporal import hydrate_draft_temporal
     table = load_snapshot(root, dataset)
     context = build_context(dataset.id, table, sample_limit=sample_limit)
     draft = build_table_ontology(context, dataset.name)
-    result = _serialize_sync_result(dataset, table, context, draft)
+    result = hydrate_draft_temporal(_serialize_sync_result(dataset, table, context, draft))
     save_table_ontology_draft(
         ontology_root,
         project_id=project_id,
@@ -1041,12 +1042,27 @@ async def get_table_ontology_draft(project_id: str, dataset_id: str, request: Re
     )
     if draft is None:
         raise HTTPException(404, "尚无已保存的本体草案")
+    from app.services.temporal import hydrate_draft_temporal
+    result = hydrate_draft_temporal(draft["result"])
+    if result is not draft["result"]:
+        draft = {**draft, "result": result}
     return draft
+
+
+_ROLE_TO_KIND = {"none": "unknown", "anchor": "time", "timed": "observation"}
+_KIND_TO_ROLE = {
+    "time": "anchor",
+    "observation": "timed",
+    "intervention": "timed",
+    "outcome": "timed",
+    "static": "none",
+    "unknown": "none",
+}
 
 
 @router.get("/{dataset_id}/temporal/profile")
 async def temporal_profile(project_id: str, dataset_id: str, request: Request):
-    """Read-only candidates from the current, scoped ontology draft."""
+    """Compatibility view of temporal roles; prefer ontology draft mappings when present."""
     from app.services.temporal import enrich_fields_with_business_names, profile_temporal_fields
     saved = await get_table_ontology_draft(project_id, dataset_id, request)
     if saved.get("stale"):
@@ -1056,24 +1072,75 @@ async def temporal_profile(project_id: str, dataset_id: str, request: Request):
         candidates = profile_temporal_fields(fields)
     except (KeyError, TypeError, ValueError):
         raise HTTPException(422, "Invalid ontology field metadata") from None
-    review = saved["result"].get("temporal_review")
-    if review:
-        by_id = {m["field_id"]: m for m in review}
-        candidates = [{**f, **by_id.get(f["field_id"], {})} for f in candidates]
+    draft_mappings = {
+        m["field_id"]: m
+        for m in ((saved["result"].get("draft") or {}).get("mappings") or [])
+        if isinstance(m, dict) and m.get("field_id")
+    }
+    if any("temporal_role" in m for m in draft_mappings.values()):
+        candidates = [
+            {
+                **f,
+                "kind": _ROLE_TO_KIND.get(
+                    draft_mappings.get(f["field_id"], {}).get("temporal_role", "none"),
+                    "unknown",
+                ),
+                "phase": draft_mappings.get(f["field_id"], {}).get("phase"),
+                "time_ref": draft_mappings.get(f["field_id"], {}).get("time_ref"),
+                "status": "reviewed",
+            }
+            for f in candidates
+        ]
+    else:
+        review = saved["result"].get("temporal_review")
+        if review:
+            by_id = {m["field_id"]: m for m in review}
+            candidates = [{**f, **by_id.get(f["field_id"], {})} for f in candidates]
     return {"updated_at": saved["updated_at"], "fields": candidates}
 
 
 @router.put("/{dataset_id}/temporal/profile")
 async def save_temporal_profile(project_id: str, dataset_id: str, request: Request, body: dict):
+    """Legacy write path: sync into draft mappings (canonical store)."""
     from app.services.temporal import validate_mapping
+    from odge.ontology.semantic_asset import (
+        OntologyContext,
+        OntologyDraft,
+        SourceField,
+        validate_draft,
+    )
     saved = await get_table_ontology_draft(project_id, dataset_id, request)
     if saved.get("stale") or body.get("updated_at") != saved["updated_at"]:
         raise HTTPException(409, "Ontology draft changed; reload before saving")
     try:
         mappings = validate_mapping(saved["result"]["fields"], body["fields"])
+        by_id = {m["field_id"]: m for m in mappings}
+        draft = OntologyDraft.model_validate(saved["result"]["draft"])
+        next_mappings = []
+        for mapping in draft.mappings:
+            row = by_id.get(mapping.field_id)
+            if row is None:
+                next_mappings.append(mapping)
+                continue
+            role = _KIND_TO_ROLE.get(row["kind"], "none")
+            next_mappings.append(mapping.model_copy(update={
+                "temporal_role": role,
+                "phase": row.get("phase") if role == "timed" else None,
+                "time_ref": row.get("time_ref") if role == "timed" else None,
+            }))
+        next_draft = draft.model_copy(update={"mappings": tuple(next_mappings)})
+        context = OntologyContext(
+            dataset_id=dataset_id,
+            fields=tuple(SourceField.model_validate(f) for f in saved["result"]["fields"]),
+        )
+        validate_draft(context, next_draft)
     except (KeyError, TypeError, ValueError, AttributeError):
         raise HTTPException(422, "Invalid temporal mapping") from None
-    result = {**saved["result"], "temporal_review": mappings}
+    result = {
+        **saved["result"],
+        "draft": next_draft.model_dump(mode="json"),
+        "temporal_review": mappings,
+    }
     updated = save_table_ontology_draft(
         request.app.state.settings.storage.ontology_dir,
         project_id=project_id, dataset_id=dataset_id,

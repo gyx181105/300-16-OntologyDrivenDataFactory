@@ -1,5 +1,3 @@
-import { TemporalProfile } from "./TemporalProfile"
-import { SemanticProduction } from "./SemanticProduction"
 import { OntologyWorkbench, type EditPayload } from "./OntologyWorkbench"
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -8,9 +6,17 @@ import { apiClient } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import type { GirPolicySeed } from "@/features/governance/gir-seed"
 
-type Draft = {
+  type Draft = {
   concepts: {concept_id:string;label:string;description:string}[]
-  mappings: {field_id:string;concept_id:string|null;business_name?:string;description:string}[]
+  mappings: {
+    field_id:string
+    concept_id:string|null
+    business_name?:string
+    description:string
+    temporal_role?: "none"|"anchor"|"timed"
+    phase?: "baseline"|"preoperative"|"postoperative"|"followup"|null
+    time_ref?: string|null
+  }[]
   relations: {subject:string;predicate:string;object:string}[]
   rules: {concept_id:string;description:string}[]
 }
@@ -166,7 +172,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
 
   const save=useMutation({
     mutationFn:persistDraft,
-    onSuccess:(saved)=>{queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved);setJobId(null);setDirty(false);void queryClient.invalidateQueries({queryKey:["semantic-production",projectId,datasetId]})}
+    onSuccess:(saved)=>{queryClient.setQueryData(["table-ontology-draft",projectId,datasetId],saved);setJobId(null);setDirty(false)}
   })
   const promote=useMutation({
     mutationFn:async(value:EditPayload)=>{
@@ -212,7 +218,6 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
     if(job?.status==="succeeded"){
       void queryClient.invalidateQueries({queryKey:["table-ontology-draft",projectId,datasetId]})
       setProgressOpen(false)
-      void queryClient.invalidateQueries({queryKey:["semantic-production",projectId,datasetId]})
     }
   },[job?.status,projectId,datasetId,queryClient])
 
@@ -339,7 +344,6 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
         </p>
       )}
       {save.isSuccess&&!dirty&&!promote.isSuccess&&<p role="status" className="text-sm text-muted-foreground">编辑与审核已保存</p>}
-      <TemporalProfile key={savedDraft.updated_at} projectId={projectId} datasetId={datasetId} fields={result.fields}/>
       <OntologyWorkbench
         key={`${projectId}:${datasetId}:${savedDraft.updated_at}`}
         draft={result.draft}
@@ -354,6 +358,5 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
         onPromote={value=>promote.mutate(value)}
       />
     </>}
-    {draftReady&&savedDraft&&!savedDraft.stale&&!busy&&!dirty&&<SemanticProduction projectId={projectId} datasetId={datasetId}/>}
   </section>
 }

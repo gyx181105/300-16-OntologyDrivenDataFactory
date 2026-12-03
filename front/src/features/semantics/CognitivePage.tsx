@@ -7,7 +7,7 @@ export function CognitivePage() {
     <WorkspaceLayout
       hideHeading
       title="识别与审核"
-      description="整表 LLM 生成本体草案，审核字段映射与规则"
+      description="整表 LLM 生成本体草案，在字段映射中一并审核时间语义"
     >
       <DatasetSelector>
         {(projectId, datasetId) => (

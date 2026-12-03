@@ -168,14 +168,15 @@ def run_table_ontology_job(
             "校验结构并组装草案",
             f"{len(draft.concepts)} 个概念 · {len(draft.mappings)} 条映射",
         )
-        result = _serialize_result({
+        from app.services.temporal import hydrate_draft_temporal
+        result = hydrate_draft_temporal(_serialize_result({
             "dataset_id": dataset.id,
             "sampled_rows": len(context.sample_rows),
             "total_rows": table.num_rows,
             "fields": context.fields,
             "draft": draft,
             "status": "draft",
-        })
+        }))
         if ontology_root is not None and project_id:
             save_table_ontology_draft(
                 ontology_root,

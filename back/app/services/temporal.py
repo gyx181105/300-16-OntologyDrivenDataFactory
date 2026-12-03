@@ -125,3 +125,79 @@ def validate_mapping(fields: list[dict[str, Any]], mappings: list[dict[str, Any]
         result.append({"field_id": m["field_id"], "kind": kind, "phase": phase,
                        "time_ref": ref, "status": "reviewed"})
     return result
+
+
+_KIND_TO_ROLE = {
+    "time": "anchor",
+    "observation": "timed",
+    "intervention": "timed",
+    "outcome": "timed",
+    "static": "none",
+    "unknown": "none",
+}
+
+
+def hydrate_draft_temporal(result: dict[str, Any]) -> dict[str, Any]:
+    """Fill temporal_role on legacy drafts that predate the unified schema.
+
+    Only runs when no mapping is already marked anchor/timed, so LLM-reviewed
+    temporal annotations are not overwritten. Prefers saved temporal_review,
+    otherwise the same name/type heuristics as the old temporal panel.
+    """
+    draft = result.get("draft")
+    if not isinstance(draft, dict):
+        return result
+    mappings = draft.get("mappings")
+    if not isinstance(mappings, list) or not mappings:
+        return result
+    if any(
+        isinstance(m, dict) and m.get("temporal_role") in {"anchor", "timed"}
+        for m in mappings
+    ):
+        return result
+
+    by_id: dict[str, dict[str, Any]] = {}
+    review = result.get("temporal_review")
+    if isinstance(review, list) and review:
+        by_id = {
+            str(m["field_id"]): m
+            for m in review
+            if isinstance(m, dict) and m.get("field_id")
+        }
+    if not by_id:
+        try:
+            fields = enrich_fields_with_business_names(result)
+            by_id = {c["field_id"]: c for c in profile_temporal_fields(fields)}
+        except (KeyError, TypeError, ValueError):
+            return result
+
+    next_mappings: list[dict[str, Any]] = []
+    changed = False
+    for mapping in mappings:
+        if not isinstance(mapping, dict) or not mapping.get("field_id"):
+            next_mappings.append(mapping)
+            continue
+        src = by_id.get(str(mapping["field_id"]))
+        if not src:
+            next_mappings.append(mapping)
+            continue
+        role = _KIND_TO_ROLE.get(str(src.get("kind") or "unknown"), "none")
+        phase = src.get("phase") if role in {"anchor", "timed"} else None
+        time_ref = src.get("time_ref") if role == "timed" else None
+        if (
+            mapping.get("temporal_role") == role
+            and mapping.get("phase") == phase
+            and mapping.get("time_ref") == time_ref
+        ):
+            next_mappings.append(mapping)
+            continue
+        changed = True
+        next_mappings.append({
+            **mapping,
+            "temporal_role": role,
+            "phase": phase,
+            "time_ref": time_ref,
+        })
+    if not changed:
+        return result
+    return {**result, "draft": {**draft, "mappings": next_mappings}}

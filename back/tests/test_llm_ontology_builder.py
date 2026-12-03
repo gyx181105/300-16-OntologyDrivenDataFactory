@@ -214,3 +214,70 @@ def test_historical_semantic_result_still_loads():
     )
     assert legacy.kind == SemanticType.BIRTH_DATE
     assert legacy.type_system_version == "0.1.0"
+
+
+def test_temporal_role_defaults_and_anchor_link():
+    context = _context()
+    draft = OntologyDraft(
+        concepts=(
+            SemanticConcept(concept_id="c0", label="日期", description="手术日"),
+            SemanticConcept(concept_id="c1", label="诊断", description="术前诊断"),
+        ),
+        mappings=(
+            FieldMeaning(
+                field_id="f0",
+                concept_id="c0",
+                description="手术日期",
+                temporal_role="anchor",
+            ),
+            FieldMeaning(
+                field_id="f1",
+                concept_id="c1",
+                description="术前诊断",
+                temporal_role="timed",
+                phase="preoperative",
+                time_ref="f0",
+            ),
+        ),
+    )
+    validated = validate_draft(context, draft)
+    assert validated.mappings[0].temporal_role == "anchor"
+    assert validated.mappings[1].time_ref == "f0"
+
+
+def test_temporal_ref_must_point_to_anchor():
+    context = _context()
+    draft = OntologyDraft(
+        concepts=(SemanticConcept(concept_id="c1", label="A", description="desc"),),
+        mappings=(
+            FieldMeaning(field_id="f0", concept_id="c1", description="ok", temporal_role="none"),
+            FieldMeaning(
+                field_id="f1",
+                concept_id=None,
+                description="obs",
+                temporal_role="timed",
+                time_ref="f0",
+            ),
+        ),
+    )
+    with pytest.raises(ValueError, match="anchor"):
+        validate_draft(context, draft)
+
+
+def test_sanitize_drops_cross_batch_time_ref():
+    from odge.ontology.llm_builder import _sanitize_temporal_refs
+
+    draft = OntologyDraft(
+        concepts=(SemanticConcept(concept_id="c0", label="A", description="a"),),
+        mappings=(
+            FieldMeaning(
+                field_id="f0",
+                concept_id="c0",
+                description="obs",
+                temporal_role="timed",
+                time_ref="missing_anchor",
+            ),
+        ),
+    )
+    cleaned = _sanitize_temporal_refs(draft)
+    assert cleaned.mappings[0].time_ref is None

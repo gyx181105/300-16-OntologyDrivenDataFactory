@@ -21,6 +21,13 @@ SYSTEM_PROMPT = """你是业务数据本体建模助手。
 字段语义以 examples 为准；relation_samples 仅用于辅助跨字段关系，不能当作全量统计证据。
 概念使用稳定且唯一的 concept_id；关系两端必须引用已定义概念。
 无法确定的字段 concept_id 为 null，描述中明确说明不确定。
+每个 mapping 必须输出 temporal_role：
+- none：与时间无关
+- anchor：时间锚点（日期/时间本身，如出生日期、手术日期）
+- timed：相对某时间点的观测/干预/结局（如术前诊断、术后指标）
+仅 timed 可填 phase（baseline|preoperative|postoperative|followup，不确定则 null）。
+仅 timed 可填 time_ref（必须是本批或本表另一个 temporal_role=anchor 的 field_id）；跨字段挂接不确定时 time_ref 必须为 null，不得猜测。
+anchor 与 none 的 time_ref 必须为 null；不确定是否时间相关时用 none。
 examples 与 relation_samples 只能支持候选解释，不能据此断言全量唯一性、非空性或业务约束。
 规则只输出有明确依据的自然语言约束；没有依据时返回空数组。
 不得在描述、概念、关系或规则中复述个人标识或其他原始敏感值。
@@ -29,6 +36,26 @@ source_ids 仅引用输入 documents 中存在的 source_id；没有资料则为
 只输出符合以下 JSON Schema 的对象，不输出 Markdown 或解释：
 """ + json.dumps(OntologyDraft.model_json_schema(), ensure_ascii=False,
                  separators=(",", ":"))
+
+
+def _sanitize_temporal_refs(draft: OntologyDraft) -> OntologyDraft:
+    """分批生成时 time_ref 常指向其他批次；未知引用降为 null，避免整批失败。"""
+    roles = {m.field_id: m.temporal_role for m in draft.mappings}
+    cleaned = []
+    for mapping in draft.mappings:
+        ref = mapping.time_ref
+        role = mapping.temporal_role
+        phase = mapping.phase
+        if role != "timed":
+            ref = None
+            if role == "none":
+                phase = None
+        elif ref is not None and (ref == mapping.field_id or roles.get(ref) != "anchor"):
+            ref = None
+        if (ref, phase) != (mapping.time_ref, mapping.phase):
+            mapping = mapping.model_copy(update={"time_ref": ref, "phase": phase})
+        cleaned.append(mapping)
+    return draft.model_copy(update={"mappings": tuple(cleaned)})
 
 
 def _slice_context(context: OntologyContext, fields: tuple[SourceField, ...]) -> OntologyContext:
@@ -66,7 +93,7 @@ def _merge_drafts(context: OntologyContext, drafts: list[OntologyDraft]) -> Onto
         ),
         rules=tuple(rule for rule in rules if rule.concept_id in concept_ids),
     )
-    return validate_draft(context, merged)
+    return validate_draft(context, _sanitize_temporal_refs(merged))
 
 
 def _drop_dangling_graph(draft: OntologyDraft) -> OntologyDraft:
@@ -93,7 +120,7 @@ def generate_ontology(context: OntologyContext, table_name: str, gateway) -> Ont
     mappings = raw.get("mappings")
     if not isinstance(mappings, list) or not mappings:
         raise ValueError("Model returned empty field mappings")
-    draft = _drop_dangling_graph(OntologyDraft.model_validate(raw))
+    draft = _sanitize_temporal_refs(_drop_dangling_graph(OntologyDraft.model_validate(raw)))
     return validate_draft(context, draft)
 
 

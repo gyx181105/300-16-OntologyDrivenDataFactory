@@ -18,6 +18,9 @@ export const demoRows: MappingRow[] = [
     concept_id: "patient",
     description: "患者的业务标识",
     status: "confirmed",
+    temporal_role: "none",
+    phase: null,
+    time_ref: null,
   },
   {
     field_id: "ryrq",
@@ -28,6 +31,9 @@ export const demoRows: MappingRow[] = [
     concept_id: "inpatient",
     description: "患者办理入院的日期",
     status: "confirmed",
+    temporal_role: "anchor",
+    phase: null,
+    time_ref: null,
   },
   {
     field_id: "afp_val",
@@ -38,6 +44,9 @@ export const demoRows: MappingRow[] = [
     concept_id: "lab",
     description: "AFP 检测的定量结果",
     status: "pending",
+    temporal_role: "timed",
+    phase: "preoperative",
+    time_ref: "ryrq",
   },
   {
     field_id: "afp_u",
@@ -48,6 +57,9 @@ export const demoRows: MappingRow[] = [
     concept_id: "lab",
     description: "AFP 检测值的计量单位",
     status: "pending",
+    temporal_role: "none",
+    phase: null,
+    time_ref: null,
   },
   {
     field_id: "zdmc",
@@ -58,6 +70,9 @@ export const demoRows: MappingRow[] = [
     concept_id: "diagnosis",
     description: "临床诊断的疾病名称",
     status: "pending",
+    temporal_role: "none",
+    phase: null,
+    time_ref: null,
   },
   {
     field_id: "patient_sn",
@@ -68,6 +83,9 @@ export const demoRows: MappingRow[] = [
     concept_id: "patient",
     description: "患者唯一业务标识，用于关联就诊与检验。",
     status: "confirmed",
+    temporal_role: "none",
+    phase: null,
+    time_ref: null,
   },
   {
     field_id: "baseline_gender",
@@ -78,6 +96,9 @@ export const demoRows: MappingRow[] = [
     concept_id: "patient",
     description: "基线性别，取值男或女。",
     status: "pending",
+    temporal_role: "none",
+    phase: null,
+    time_ref: null,
   },
   {
     field_id: "group_name",
@@ -88,5 +109,8 @@ export const demoRows: MappingRow[] = [
     concept_id: "patient",
     description: "患者所属研究分组名称。",
     status: "rejected",
+    temporal_role: "none",
+    phase: null,
+    time_ref: null,
   },
-];
+]

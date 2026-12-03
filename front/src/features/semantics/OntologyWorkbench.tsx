@@ -9,14 +9,44 @@ import {
 import {
   OntologyFieldMapping,
   type MappingRow,
+  type TemporalPhase,
+  type TemporalRole,
 } from "@/components/ontology-field-mapping"
 
 type Review = "pending" | "confirmed" | "rejected"
+export type EditableMapping = {
+  field_id: string
+  concept_id: string | null
+  business_name?: string
+  description: string
+  temporal_role?: TemporalRole
+  phase?: TemporalPhase | null
+  time_ref?: string | null
+}
 export type EditableDraft = {
   concepts: { concept_id: string; label: string; description: string }[]
-  mappings: { field_id: string; concept_id: string | null; business_name?: string; description: string }[]
+  mappings: EditableMapping[]
   relations: { subject: string; predicate: string; object: string }[]
   rules: { concept_id: string; description: string }[]
+}
+
+function normalizeTemporal(m: EditableMapping | undefined): Pick<
+  MappingRow,
+  "temporal_role" | "phase" | "time_ref"
+> {
+  const role = m?.temporal_role ?? "none"
+  if (role === "timed") {
+    return {
+      temporal_role: "timed",
+      phase: m?.phase ?? null,
+      time_ref: m?.time_ref ?? null,
+    }
+  }
+  return {
+    temporal_role: role === "anchor" ? "anchor" : "none",
+    phase: role === "anchor" ? m?.phase ?? null : null,
+    time_ref: null,
+  }
 }
 export type EditPayload = {
   draft: EditableDraft
@@ -31,7 +61,7 @@ type Field = {
   examples?: (string | number | boolean)[]
 }
 
-type Tab = "graph" | "board" | "fields" | "concepts" | "relations" | "rules"
+type Tab = "graph" | "board" | "fields" | "temporal" | "concepts" | "relations" | "rules"
 
 type Props = {
   draft: EditableDraft
@@ -108,6 +138,7 @@ export function OntologyWorkbench({
           concept_id: m?.concept_id ?? null,
           description: m?.description ?? "",
           status: value.reviews[f.field_id] ?? "pending",
+          ...normalizeTemporal(m),
         }
       }),
     [fields, d.mappings, value.business_names, value.reviews],
@@ -132,6 +163,9 @@ export function OntologyWorkbench({
           concept_id: row.concept_id,
           description: row.description,
           business_name: row.business_name,
+          temporal_role: row.temporal_role,
+          phase: row.phase,
+          time_ref: row.time_ref,
         })
       }
       return {
@@ -186,10 +220,21 @@ export function OntologyWorkbench({
     if (next) setTab(next)
   }
 
+  const temporalFieldIds = useMemo(
+    () =>
+      new Set(
+        mappingRows
+          .filter((row) => row.temporal_role !== "none")
+          .map((row) => row.field_id),
+      ),
+    [mappingRows],
+  )
+
   const tabs: { id: Tab; title: string }[] = [
     { id: "graph", title: "本体图谱" },
     { id: "board", title: "实体看板" },
     { id: "fields", title: `字段映射 (${fields.length})` },
+    { id: "temporal", title: `时间本体 (${temporalFieldIds.size})` },
     { id: "concepts", title: `概念 (${d.concepts.length})` },
     { id: "relations", title: `关系 (${d.relations.length})` },
     { id: "rules", title: `规则 (${d.rules.length})` },
@@ -290,6 +335,23 @@ export function OntologyWorkbench({
             readOnly={busy}
             onChange={applyMappingRows}
           />
+        )}
+        {tab === "temporal" && (
+          temporalFieldIds.size === 0 ? (
+            <p className="rounded-md border px-3 py-6 text-center text-sm text-muted-foreground">
+              当前没有时间相关字段。可在「字段映射」中将时间角色改为「时间锚点」或「相对时间」，或重新生成本体草案让模型补全。
+            </p>
+          ) : (
+            <OntologyFieldMapping
+              className="ofd-embed"
+              rows={mappingRows}
+              value={mappingRows}
+              concepts={mappingConcepts}
+              fieldIds={temporalFieldIds}
+              readOnly={busy}
+              onChange={applyMappingRows}
+            />
+          )
         )}
         {tab === "concepts" && (
           <>
