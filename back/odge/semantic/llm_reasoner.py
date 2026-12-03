@@ -27,17 +27,15 @@ from pydantic import (
 
 from odge.semantic.type_system import (
     SemanticType,
-    DEFAULT_TYPES,
 )
 
 from odge.semantic.semantic_document import (
     FieldSemanticDocument,
     build_concept_documents,
-    build_usts_documents,
 )
 
 
-PROMPT_VERSION = "semantic-mapping-0.1.0"
+PROMPT_VERSION = "semantic-mapping-0.2.0"
 
 
 SYSTEM_PROMPT = """
@@ -50,7 +48,7 @@ SYSTEM_PROMPT = """
 
 1. 只能选择输入中提供的 concept_id。
 2. 不允许创造新的本体概念。
-3. semantic_type 必须属于给定 USTS 类型。
+3. semantic_type 必须属于给定兼容语义类型。
 4. 必须遵守本体物理类型约束。
 5. 字段含义不明确时，返回 unknown。
 6. 没有语义等价的概念时，
@@ -76,7 +74,7 @@ JSON 格式如下：
   "results": [
     {
       "field_id": "输入中的字段ID",
-      "semantic_type": "USTS类型",
+      "semantic_type": "兼容语义类型",
       "concept_id": null,
       "uncertainty": "high",
       "reason": "简洁的语义判断依据"
@@ -175,15 +173,6 @@ class SemanticReasoner:
             build_concept_documents(snapshot)
         )
 
-        self.usts_documents = (
-            build_usts_documents()
-        )
-
-        self.type_definitions = {
-            item.kind: item
-            for item in DEFAULT_TYPES
-        }
-
         self.validation_rejections = 0
 
     @staticmethod
@@ -220,24 +209,6 @@ class SemanticReasoner:
             return self._unknown(
                 document.field_id,
                 "field_id_mismatch",
-            )
-
-        # 检查 USTS 语义类型和物理类型。
-        definition = self.type_definitions.get(
-            prediction.semantic_type
-        )
-
-        if (
-            definition is not None
-            and document.physical_type
-            not in definition.physical_types
-        ):
-
-            self.validation_rejections += 1
-
-            return self._unknown(
-                document.field_id,
-                "semantic_physical_incompatible",
             )
 
         # 没有本体映射不代表语义识别失败。
@@ -307,7 +278,7 @@ class SemanticReasoner:
         执行批量语义推理。
 
         每批默认16个字段，共享同一份本体和
-        USTS 定义，降低重复输入 Token 消耗。
+        兼容语义类型列表，降低重复输入 Token 消耗。
         """
 
         if len({
@@ -337,8 +308,8 @@ class SemanticReasoner:
                 "ontology_version":
                     self.snapshot.version,
 
-                "usts":
-                    self.usts_documents,
+                "semantic_types":
+                    [kind.value for kind in SemanticType],
 
                 "concepts":
                     self.concept_documents,
