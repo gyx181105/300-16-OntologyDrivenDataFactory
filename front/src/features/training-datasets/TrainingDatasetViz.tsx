@@ -90,7 +90,7 @@ export function densityFromMissingRates(
       mk("sparse", `稀 <${Math.round(mid * 100)}%`),
     ],
     features,
-    note: "按有效样本字段填充率分档（由缺失率推导）。",
+    note: `临时分档：仅用缺失率 Top ${features.length} 字段，非全量；请重新计算分析指标或重建训练集。`,
   }
 }
 
@@ -161,7 +161,10 @@ export function TrainingDatasetViz({ viz }: { viz: TrainingViz }) {
     full: d.label,
     score: d.score,
   }))
-  const density = viz.field_density || densityFromMissingRates(viz.missing_rates)
+  const densityComplete = Boolean(viz.field_density?.features?.length)
+  const density = viz.field_density?.features?.length
+    ? viz.field_density
+    : densityFromMissingRates(viz.missing_rates)
   const densityChart = pickDensityChartRows(density.features).map((d) => ({
     name: d.label.length > 8 ? `${d.label.slice(0, 8)}…` : d.label,
     full: d.label,
@@ -239,13 +242,17 @@ export function TrainingDatasetViz({ viz }: { viz: TrainingViz }) {
         <section className={`${panel} lg:col-span-2`}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div className={title}>数据密度</div>
-            <span className={meta}>{density.note}</span>
+            <span className={meta}>
+              {densityComplete
+                ? density.note || "各档数字 = 落入该填充率区间的特征字段数"
+                : density.note}
+            </span>
           </div>
           <div className="flex h-2 w-full max-w-md overflow-hidden rounded-sm bg-muted">
             {density.bands.map((b) => (
               <div
                 key={b.id}
-                title={`${b.label}: ${b.count}`}
+                title={`${b.label}: ${b.count} 字段`}
                 style={{
                   width: `${(100 * b.count) / featureTotal}%`,
                   background: BAND_TONE[b.id] || INK.soft,
@@ -260,7 +267,10 @@ export function TrainingDatasetViz({ viz }: { viz: TrainingViz }) {
                   <span className="inline-block size-2 rounded-sm" style={{ background: BAND_TONE[b.id] || INK.soft }} />
                   {b.label}
                 </div>
-                <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">{b.count}</div>
+                <div className="mt-1 flex items-baseline gap-1.5">
+                  <span className="text-xl font-semibold tabular-nums text-foreground">{b.count}</span>
+                  <span className={meta}>字段</span>
+                </div>
                 <div className={meta}>均填充 {(b.mean_fill * 100).toFixed(1)}%</div>
               </div>
             ))}
@@ -285,7 +295,8 @@ export function TrainingDatasetViz({ viz }: { viz: TrainingViz }) {
             </ResponsiveContainer>
           </div>
           <p className={meta}>
-            图示最多 24 个字段（最密 + 最稀）；共 {density.features.length} 个特征。阈值：密 ≥
+            图示最多 24 个字段（最密 + 最稀）；合计 {density.features.length} 个字段
+            {densityComplete ? "" : "（不完整样本）"}。阈值：密 ≥
             {Math.round(density.thresholds.dense * 100)}% · 半密 ≥{Math.round(density.thresholds.mid * 100)}%。
           </p>
         </section>

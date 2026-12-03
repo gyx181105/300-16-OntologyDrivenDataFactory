@@ -9,6 +9,10 @@ __pycache__/
 web/node_modules/
 web/dist/
 web/dist-ssr/
+front/node_modules/
+front/dist/
+front/dist-ssr/
+.pnpm-store/
 *.local
 
 # 原始与大体量产出（含患者级数据，勿入库）
@@ -46,12 +50,10 @@ back/**/*.csv
 back/**/*.xlsx
 back/**/*.xls
 back/**/*.jsonl
-front/node_modules/
-front/dist/
-front/dist-ssr/
 **/.pytest_cache/
 **/.ruff_cache/
 **/.mypy_cache/
 **/.coverage
 **/coverage/
+**/htmlcov/
 **/playwright-report/

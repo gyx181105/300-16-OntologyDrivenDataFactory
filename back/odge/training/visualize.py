@@ -125,7 +125,7 @@ def build_viz(table, allowed, features, label, keys, groups, splits, roles):
         "thresholds": {"dense": dense_cut, "mid": mid_cut},
         "bands": density_bands,
         "features": density_features,
-        "note": "按有效样本上的字段填充率分档（密/半密/稀），用于判断可训特征切片，不是质量总分。",
+        "note": "各档数字为字段数：按有效样本填充率分为密/半密/稀，用于判断可训特征切片，不是质量总分。",
     }
 
     completeness = []
