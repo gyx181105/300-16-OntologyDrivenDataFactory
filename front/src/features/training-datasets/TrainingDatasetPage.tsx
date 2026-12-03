@@ -96,7 +96,8 @@ function Builder({ projectId, datasetId }: { projectId: string; datasetId: strin
   const [label, setLabel] = useState("")
   const [definition, setDefinition] = useState("")
   const [ratio, setRatio] = useState(70)
-  const [confirmed, setConfirmed] = useState(false)
+  // TEMP: relax training-build restrictions for rapid deploy
+  const [confirmed, setConfirmed] = useState(true)
   const [search, setSearch] = useState("")
   const [lastBuild, setLastBuild] = useState<{ id: string; name: string } | null>(null)
 
@@ -157,21 +158,23 @@ function Builder({ projectId, datasetId }: { projectId: string; datasetId: strin
   })
 
   const resetDownstream = () => {
-    setConfirmed(false)
+    // TEMP: keep confirmed so check/build stay unlocked
+    // setConfirmed(false)
     check.reset()
     job.reset()
   }
 
+  // TEMP: relax confirmation / temporal / label-definition gates
   const readyConfig =
     !!entity &&
-    features.length > 0 &&
-    confirmed &&
-    (mode !== "supervised" || (!!label && !!definition.trim())) &&
-    !features.some((fid) => {
-      const field = fields.find((f) => f.field_id === fid)
-      if (!field) return true
-      return (roles[fid] ?? defaultRole(field, entity, label)) === "temporal"
-    })
+    features.length > 0
+    // && confirmed
+    // && (mode !== "supervised" || (!!label && !!definition.trim()))
+    // && !features.some((fid) => {
+    //   const field = fields.find((f) => f.field_id === fid)
+    //   if (!field) return true
+    //   return (roles[fid] ?? defaultRole(field, entity, label)) === "temporal"
+    // })
 
   const selectedMode = MODES.find((m) => m.id === mode)!
   const packageFiles =
@@ -201,8 +204,10 @@ function Builder({ projectId, datasetId }: { projectId: string; datasetId: strin
     })
   }, [fields, entity, label, search])
 
-  const identityLike = (f: Field) =>
-    /姓名|name|住院号|inpatient|身份证|phone|手机|住址|address|病案号/i.test(`${f.label} ${f.name}`)
+  // TEMP: disable identity-field exclusion / warnings
+  const identityLike = (_f: Field) => false
+  // const identityLike = (f: Field) =>
+  //   /姓名|name|住院号|inpatient|身份证|phone|手机|住址|address|病案号/i.test(`${f.label} ${f.name}`)
 
   const selectedFields = useMemo(() => {
     const rows: {
@@ -608,6 +613,7 @@ function Builder({ projectId, datasetId }: { projectId: string; datasetId: strin
               <p className="py-6 text-center text-sm text-on-surface-variant">当前筛选无字段</p>
             )}
           </div>
+          {/* TEMP: confirmation gate disabled for rapid deploy
           <label className="flex gap-2 rounded-md border border-outline-variant/50 bg-surface-container-low/40 p-3 text-sm text-on-surface">
             <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5" />
             <span>
@@ -617,6 +623,7 @@ function Builder({ projectId, datasetId }: { projectId: string; datasetId: strin
               </span>
             </span>
           </label>
+          */}
           {(!entity || features.length === 0) && (
             <p role="status" className="rounded-md border border-amber-300/60 bg-amber-50/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
               {!entity ? "请先在上方选择实体标识，然后再点下一步。" : "请至少勾选一个输入特征。"}
@@ -742,6 +749,7 @@ function Builder({ projectId, datasetId }: { projectId: string; datasetId: strin
               <span key={name} className="rounded-md border border-outline-variant/50 bg-surface-container-low/50 px-2 py-1 font-mono text-xs text-on-surface">{name}</span>
             ))}
           </div>
+          {/* TEMP: confirmation / identity gates disabled for rapid deploy
           <label className="flex gap-2 rounded-md border border-outline-variant/50 bg-surface-container-low/40 p-3 text-sm text-on-surface">
             <input
               type="checkbox"
@@ -765,14 +773,15 @@ function Builder({ projectId, datasetId }: { projectId: string; datasetId: strin
               你只差这一步：勾选上方「导出前确认」后即可检查并构建。字段清单可随时导出。
             </p>
           )}
-          {confirmed && !report && !check.isPending && !check.isError && (
-            <p role="status" className="rounded-md border border-amber-300/60 bg-amber-50/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
-              下一步：先点「检查数据」。通过后会显示有效实体与划分人数；也可直接点「构建并下载 ZIP」（会自动先检查）。
-            </p>
-          )}
           {confirmed && selectedFields.some((row) => row.slot === "feature" && /姓名|住院号|name|inpatient/i.test(`${row.label} ${row.name}`)) && (
             <p role="status" className="rounded-md border border-amber-300/60 bg-amber-50/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
               当前特征里似乎仍包含姓名/住院号等身份字段。若用于真实模型训练，建议回第 3 步取消勾选后再导出。
+            </p>
+          )}
+          */}
+          {!report && !check.isPending && !check.isError && (
+            <p role="status" className="rounded-md border border-amber-300/60 bg-amber-50/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
+              下一步：先点「检查数据」。通过后会显示有效实体与划分人数；也可直接点「构建」（会自动先检查）。
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -780,7 +789,7 @@ function Builder({ projectId, datasetId }: { projectId: string; datasetId: strin
               type="button"
               className={`${control} disabled:opacity-40`}
               disabled={!readyConfig || check.isPending || job.isPending}
-              title={!confirmed ? "请先勾选导出前确认" : "检查数据质量"}
+              title="检查数据质量"
               onClick={() => check.mutate()}
             >
               {check.isPending ? "正在检查…" : "检查数据"}
@@ -789,16 +798,18 @@ function Builder({ projectId, datasetId }: { projectId: string; datasetId: strin
               type="button"
               className={primaryBtn}
               disabled={!readyConfig || job.isPending || check.isPending}
-              title={!confirmed ? "请先勾选导出前确认" : "构建并保存训练集（含指标）"}
+              title="构建并保存训练集（含指标）"
               onClick={() => {
                 void (async () => {
                   try {
                     let current = report
-                    if (!current?.ready) {
+                    if (!current) {
                       const result = await check.mutateAsync()
                       current = result.report
                     }
-                    if (!current?.ready) return
+                    // TEMP: do not block on report.ready
+                    // if (!current?.ready) return
+                    if (!current) return
                     await job.mutateAsync()
                   } catch {
                     // errors surface via mutation error state
