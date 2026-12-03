@@ -30,7 +30,6 @@ from odge.semantic.llm_reasoner import (
 
 from odge.semantic.type_system import (
     SemanticType,
-    DEFAULT_TYPES,
 )
 
 from odge.sir.types import MappingStatus
@@ -70,11 +69,6 @@ class OntologyAlignerV51:
             for item in snapshot.concepts
         }
 
-        self.type_definitions = {
-            item.kind: item
-            for item in DEFAULT_TYPES
-        }
-
         self.statistics = Counter()
 
         # 记录字段级决策原因。
@@ -104,20 +98,6 @@ class OntologyAlignerV51:
             semantic.uncertainty == "high"
             or semantic.semantic_type
             == SemanticType.UNKNOWN
-        ):
-
-            return None
-
-        definition = self.type_definitions.get(
-            semantic.semantic_type
-        )
-
-        # 即使上游已经验证，
-        # 在算法边界仍然重新检查物理类型。
-        if (
-            definition is None
-            or field.inferred_type
-            not in definition.physical_types
         ):
 
             return None
