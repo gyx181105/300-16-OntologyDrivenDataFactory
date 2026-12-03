@@ -6,9 +6,8 @@ from pathlib import Path
 from odge.ontology.concepts import OntologySnapshot
 from odge.ontology.alignment import OntologyAligner
 from odge.matching.retriever import ConceptRetriever
-from odge.semantic.classifier import SemanticClassifier
-from odge.context.builder import build_graph
-from odge.context.features import context_features
+from odge.semantic.models import SemanticResult
+from odge.semantic.type_system import SemanticType
 from app.services.inspection import inspect_snapshot
 
 def _ontology_path(config, ontology_id: str, version: str) -> Path:
@@ -61,13 +60,11 @@ def save_ontology(config, snapshot: OntologySnapshot) -> OntologySnapshot:
 
 def align_snapshot(root, dataset, snapshot):
     profile = inspect_snapshot(root, dataset)
-    classifier = SemanticClassifier()
-    first = {f.ordinal: classifier.recognize(f) for f in profile.fields}
-    context = context_features(build_graph(profile), first)
     aligner = OntologyAligner(ConceptRetriever(snapshot))
     return {"ontology_id": snapshot.ontology_id, "ontology_version": snapshot.version,
             "sampled_rows": profile.sampled_rows, "truncated": profile.truncated,
-            "fields": [aligner.align(f, classifier.recognize(f, context=context.get(f.ordinal)),
+            "fields": [aligner.align(f, SemanticResult(ordinal=f.ordinal, name=f.name, kind=SemanticType.UNKNOWN,
+        candidates=[], review_required=True, reason="legacy_metadata_only", type_system_version="metadata-only"),
                        field_id=f"f{f.ordinal}", source_id=dataset.source_id, table_id=dataset.id,
                        snapshot_id=dataset.id, profile_ref=f"{dataset.content_hash}:{f.ordinal}")
                        for f in profile.fields]}

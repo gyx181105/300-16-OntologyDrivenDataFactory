@@ -2,9 +2,8 @@
 from dataclasses import dataclass
 import pyarrow as pa
 from odge.profiling.profiler import profile_fields
-from odge.semantic.classifier import SemanticClassifier
-from odge.context.builder import build_graph
-from odge.context.features import context_features
+from odge.semantic.models import SemanticResult
+from odge.semantic.type_system import SemanticType
 from odge.ontology.concepts import OntologySnapshot
 from odge.ontology.alignment import OntologyAligner
 from odge.matching.retriever import ConceptRetriever
@@ -35,12 +34,10 @@ def prepare(table: pa.Table, snapshot: OntologySnapshot, policies: dict[str, Fie
     names = table.column_names
     rows = zip(*(c.to_pylist() for c in table.slice(0, limit+1).columns), strict=True)
     profile = profile_fields(names, rows)
-    classifier = SemanticClassifier()
-    first = {f.ordinal: classifier.recognize(f) for f in profile.fields}
-    context = context_features(build_graph(profile), first)
     aligner = OntologyAligner(ConceptRetriever(snapshot))
     digest = table_digest(table)
-    fields = tuple(aligner.align(f, classifier.recognize(f, context=context.get(f.ordinal)),
+    fields = tuple(aligner.align(f, SemanticResult(ordinal=f.ordinal, name=f.name, kind=SemanticType.UNKNOWN,
+        candidates=[], review_required=True, reason="legacy_metadata_only", type_system_version="metadata-only"),
         field_id=f"f{f.ordinal}", source_id=source_id, table_id=table_id,
         snapshot_id=snapshot_id, profile_ref=f"{digest}:{f.ordinal}") for f in profile.fields)
     plan = build_plan(list(fields), snapshot, policies, plan_id=plan_id,
