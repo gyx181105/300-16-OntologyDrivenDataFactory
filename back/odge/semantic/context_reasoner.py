@@ -165,7 +165,7 @@ class ContextSemanticReasoner(
     继承 V5.1 的：
     - JSON Schema 验证
     - 字段 ID 校验
-    - USTS 物理类型约束
+    - 本体物理类型约束
     - 本体概念存在性校验
     - 独立不确定性判断
     """

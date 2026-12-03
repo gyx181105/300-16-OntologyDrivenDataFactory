@@ -2,7 +2,7 @@
 """
 ODGE 字段语义文档构建器。
 
-将字段元数据、本体概念和 USTS 类型定义
+将字段元数据和本体概念
 转换成适合大语言模型推理的结构化文档。
 
 重要安全原则：
@@ -22,11 +22,6 @@ from pydantic import ConfigDict
 
 from odge.matching.field_normalizer import (
     field_tokens,
-)
-
-from odge.semantic.type_system import (
-    SemanticType,
-    DEFAULT_TYPES,
 )
 
 
@@ -145,35 +140,3 @@ def build_concept_documents(
 
     return documents
 
-
-def build_usts_documents() -> list[dict]:
-    """
-    将统一语义类型系统转换为模型约束。
-
-    模型只能选择当前 USTS 中存在的类型，
-    不能自行创造新的语义类型。
-    """
-
-    documents = [
-        {
-            "kind": SemanticType.UNKNOWN.value,
-            "description": "证据不足或语义未知",
-            "physical_types": [],
-        }
-    ]
-
-    for definition in DEFAULT_TYPES:
-
-        documents.append({
-            "kind": definition.kind.value,
-
-            "aliases": list(
-                definition.aliases
-            ),
-
-            "physical_types": sorted(
-                definition.physical_types
-            ),
-        })
-
-    return documents
