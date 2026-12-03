@@ -1,5 +1,5 @@
 """HEAE 统一入口。仅处理已采集证据，输出待审核 SIR。"""
-from odge.evidence.contracts import Candidate, Evidence, Decision
+from odge.evidence.contracts import Candidate, Evidence
 from odge.evidence.constraints import violations
 from odge.evidence.arbitration import arbitrate
 from odge.ontology.concepts import OntologySnapshot
@@ -38,15 +38,7 @@ class CognitiveEngine:
             if (semantic_recognition.name != field.name or
                     semantic_recognition.kind != field.initial_semantic):
                 raise ValueError("Semantic recognition scope mismatch")
-            report=semantic_recognition.uncertainty
-            if report is not None and report.status=="conflicted":
-                # 不允许检索或推理覆盖 USTS 阻断冲突；人工仍可纠正。
-                return SemanticFieldV2(field_id=field.field_id,project_id=scope.project_id,
-                    snapshot_id=snapshot_id,ontology_id=snapshot.ontology_id,
-                    ontology_version=snapshot.version,physical_type=field.physical_type,
-                    semantic_type="unknown",candidates=(),
-                    decision=Decision(status="unmapped",reason="usts_conflicting_evidence"),
-                    semantic_recognition=semantic_recognition,algorithm_version="heae-2.0.1")
+            # Historical recognition is retained as provenance, not a reasoning veto.
         hits = self.pipeline.retrieve(scope, field.render())
         from odge.evidence.memory import collect_memory
         memory = collect_memory(reviewed_records, scope.project_id, snapshot, field)

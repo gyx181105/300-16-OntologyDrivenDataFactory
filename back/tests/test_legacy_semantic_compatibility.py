@@ -25,13 +25,12 @@ def inspect(name, values):
         reasoning_enabled=False)
     return recognition,result,pipeline
 
-def test_conflict_veto_and_roundtrip():
+def test_historical_conflict_does_not_veto_retrieval():
     recognition,result,pipeline=inspect("birth_date",["2023-02-29"]*3)
     assert recognition.uncertainty.status=="conflicted"
     assert result.decision.status=="unmapped"
-    assert result.decision.reason=="usts_conflicting_evidence"
     assert result.decision.review_required
-    pipeline.retrieve.assert_not_called()
+    pipeline.retrieve.assert_called_once()
     assert SemanticFieldV2.model_validate_json(result.model_dump_json())==result
 
 def test_legacy_sir_and_normal_retrieval():
