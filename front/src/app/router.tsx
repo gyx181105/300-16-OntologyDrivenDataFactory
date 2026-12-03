@@ -1,3 +1,4 @@
+import { TrainingDatasetPage } from "@/features/training-datasets/TrainingDatasetPage"
 import { TimelinePage } from "@/features/timeline/TimelinePage"
 import { CourseProcessPage } from "@/features/course-process/CourseProcessPage"
 import { EvaluationPage } from "@/features/evaluation/EvaluationPage"
@@ -344,6 +345,7 @@ import { LlmUsagePage } from "@/features/settings/LlmUsagePage"
         icon: GitBranch,
         status: "partial",
       },
+      { id: "training-datasets", path: "/training-datasets", title: "训练数据集", titleEn: "Training Dataset Builder", description: "按训练任务构建实体级数据集", group: "quality", icon: Table2, status: "partial" },
       {
         id: "exports",
         path: "/exports",
@@ -565,6 +567,7 @@ import { LlmUsagePage } from "@/features/settings/LlmUsagePage"
         case "lineage": return <LineagePage />
         case "exports": return <AssetPage />
         case "export-detail": return <AssetDetailPage />
+        case "training-datasets": return <TrainingDatasetPage />
         case "timeline": return <TimelinePage />
         case "course-process": return <CourseProcessPage />
         case "gir-v2": return <GirV2Page />

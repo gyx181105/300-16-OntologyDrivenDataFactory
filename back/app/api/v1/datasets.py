@@ -1501,3 +1501,22 @@ async def course_process_records(project_id: str, dataset_id: str, request: Requ
         return await run_in_threadpool(project_entity, table, entity_column, entity_id)
     except ValueError as exc:
         raise HTTPException(422, str(exc)[:200]) from None
+
+@router.get("/{dataset_id}/training/config")
+async def training_config(project_id: str, dataset_id: str, request: Request):
+    _, config = await _timeline_context(project_id, dataset_id, request)
+    return {"fields": [f for f in config["fields"] if f.get("review") == "confirmed"]}
+
+@router.post("/{dataset_id}/training/export")
+async def training_export(project_id: str, dataset_id: str, request: Request, body: dict):
+    from fastapi.responses import Response
+    from odge.training.builder import build
+    # Use the same scoped snapshot and review checks as the timeline.
+    table, config = await _timeline_context(project_id, dataset_id, request)
+    try:
+        payload = await run_in_threadpool(build, table, config["fields"], body,
+            {"project_id": project_id, "dataset_id": dataset_id})
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(422, str(exc)[:200]) from None
+    return Response(payload, media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="training-dataset.zip"', "Cache-Control":"no-store"})
