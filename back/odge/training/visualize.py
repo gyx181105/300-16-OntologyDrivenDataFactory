@@ -84,6 +84,50 @@ def build_viz(table, allowed, features, label, keys, groups, splits, roles):
         key=lambda x: (-x["rate"], x["feature"]),
     )
 
+    # Field fill density bands — guides task-ready feature slices (dense / mid / sparse).
+    dense_cut, mid_cut = 0.8, 0.4
+    density_features = []
+    for row in missing_rates:
+        fill = round(max(0.0, min(1.0, 1.0 - float(row["rate"]))), 4)
+        if fill >= dense_cut:
+            band = "dense"
+        elif fill >= mid_cut:
+            band = "mid"
+        else:
+            band = "sparse"
+        density_features.append(
+            {
+                "feature": row["feature"],
+                "label": row["label"],
+                "fill_rate": fill,
+                "missing_rate": row["rate"],
+                "band": band,
+            }
+        )
+    density_features.sort(key=lambda x: (-x["fill_rate"], x["feature"]))
+    band_order = (
+        ("dense", f"密 ≥{int(dense_cut * 100)}%"),
+        ("mid", f"半密 {int(mid_cut * 100)}–{int(dense_cut * 100)}%"),
+        ("sparse", f"稀 <{int(mid_cut * 100)}%"),
+    )
+    density_bands = []
+    for band_id, band_label in band_order:
+        members = [f for f in density_features if f["band"] == band_id]
+        density_bands.append(
+            {
+                "id": band_id,
+                "label": band_label,
+                "count": len(members),
+                "mean_fill": round(float(np.mean([m["fill_rate"] for m in members])), 4) if members else 0.0,
+            }
+        )
+    field_density = {
+        "thresholds": {"dense": dense_cut, "mid": mid_cut},
+        "bands": density_bands,
+        "features": density_features,
+        "note": "按有效样本上的字段填充率分档（密/半密/稀），用于判断可训特征切片，不是质量总分。",
+    }
+
     completeness = []
     for k in keys:
         i = groups[k][0]
@@ -232,6 +276,7 @@ def build_viz(table, allowed, features, label, keys, groups, splits, roles):
             {"split": "test", "count": len(splits.get("test", []))},
         ],
         "missing_rates": missing_rates[:20],
+        "field_density": field_density,
         "role_counts": [
             {"role": role, "count": count}
             for role, count in sorted(Counter(v["training_role"] for v in roles.values()).items())

@@ -12,6 +12,19 @@ import {
   ZAxis,
 } from "recharts"
 
+export type FieldDensity = {
+  thresholds: { dense: number; mid: number }
+  bands: { id: string; label: string; count: number; mean_fill: number }[]
+  features: {
+    feature: string
+    label: string
+    fill_rate: number
+    missing_rate: number
+    band: "dense" | "mid" | "sparse" | string
+  }[]
+  note?: string
+}
+
 export type TrainingViz = {
   split_counts: { split: string; count: number }[]
   missing_rates: { feature: string; label: string; missing: number; rate: number }[]
@@ -21,6 +34,7 @@ export type TrainingViz = {
     by_split: Record<string, { value: string; count: number }[]>
   }
   observation_completeness: { mean: number; bins: { label: string; count: number }[] }
+  field_density?: FieldDensity
   correlation: {
     features: { id: string; label: string }[]
     matrix: number[][]
@@ -40,6 +54,46 @@ export type TrainingViz = {
   }
 }
 
+/** Build density bands from missing rates when snapshot predates field_density. */
+export function densityFromMissingRates(
+  missing: { feature: string; label: string; rate: number }[],
+  dense = 0.8,
+  mid = 0.4,
+): FieldDensity {
+  const features = missing
+    .map((m) => {
+      const fill_rate = Math.max(0, Math.min(1, 1 - m.rate))
+      const band = fill_rate >= dense ? "dense" : fill_rate >= mid ? "mid" : "sparse"
+      return {
+        feature: m.feature,
+        label: m.label,
+        fill_rate,
+        missing_rate: m.rate,
+        band,
+      }
+    })
+    .sort((a, b) => b.fill_rate - a.fill_rate || a.feature.localeCompare(b.feature))
+  const mk = (id: "dense" | "mid" | "sparse", label: string) => {
+    const members = features.filter((f) => f.band === id)
+    return {
+      id,
+      label,
+      count: members.length,
+      mean_fill: members.length ? members.reduce((s, f) => s + f.fill_rate, 0) / members.length : 0,
+    }
+  }
+  return {
+    thresholds: { dense, mid },
+    bands: [
+      mk("dense", `密 ≥${Math.round(dense * 100)}%`),
+      mk("mid", `半密 ${Math.round(mid * 100)}–${Math.round(dense * 100)}%`),
+      mk("sparse", `稀 <${Math.round(mid * 100)}%`),
+    ],
+    features,
+    note: "按有效样本字段填充率分档（由缺失率推导）。",
+  }
+}
+
 /** Quiet mono ramp — one ink family, no rainbow. */
 const INK = {
   strong: "#d4d4d8",
@@ -55,10 +109,31 @@ const SPLIT_TONE: Record<string, string> = {
   test: INK.soft,
 }
 const ROLE_TONE = [INK.strong, INK.mid, INK.soft, INK.faint, "#3f3f46", "#27272a"]
+const BAND_TONE: Record<string, string> = {
+  dense: INK.strong,
+  mid: INK.mid,
+  sparse: INK.faint,
+}
 
 const panel = "border-b border-border/60 py-4 space-y-2"
 const title = "text-[13px] font-medium tracking-tight text-foreground"
 const meta = "text-[11px] text-muted-foreground"
+
+function pickDensityChartRows(features: FieldDensity["features"], limit = 24) {
+  if (features.length <= limit) {
+    return [...features].sort((a, b) => a.fill_rate - b.fill_rate || a.feature.localeCompare(b.feature))
+  }
+  const densest = features.slice(0, Math.ceil(limit / 2))
+  const sparsest = features.slice(-Math.floor(limit / 2))
+  const seen = new Set<string>()
+  const merged = []
+  for (const f of [...sparsest, ...densest]) {
+    if (seen.has(f.feature)) continue
+    seen.add(f.feature)
+    merged.push(f)
+  }
+  return merged.sort((a, b) => a.fill_rate - b.fill_rate || a.feature.localeCompare(b.feature))
+}
 
 function corrTone(v: number) {
   const a = Math.min(1, Math.abs(v))
@@ -86,9 +161,17 @@ export function TrainingDatasetViz({ viz }: { viz: TrainingViz }) {
     full: d.label,
     score: d.score,
   }))
+  const density = viz.field_density || densityFromMissingRates(viz.missing_rates)
+  const densityChart = pickDensityChartRows(density.features).map((d) => ({
+    name: d.label.length > 8 ? `${d.label.slice(0, 8)}…` : d.label,
+    full: d.label,
+    fill: Math.round(d.fill_rate * 1000) / 10,
+    band: d.band,
+  }))
   const matrix = viz.correlation.matrix
   const corrFeatures = viz.correlation.features
   const splitTotal = viz.split_counts.reduce((s, d) => s + d.count, 0) || 1
+  const featureTotal = density.features.length || 1
 
   return (
     <div className="w-full space-y-1">
@@ -151,6 +234,60 @@ export function TrainingDatasetViz({ viz }: { viz: TrainingViz }) {
               </BarChart>
             </ResponsiveContainer>
           </div>
+        </section>
+
+        <section className={`${panel} lg:col-span-2`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className={title}>数据密度</div>
+            <span className={meta}>{density.note}</span>
+          </div>
+          <div className="flex h-2 w-full max-w-md overflow-hidden rounded-sm bg-muted">
+            {density.bands.map((b) => (
+              <div
+                key={b.id}
+                title={`${b.label}: ${b.count}`}
+                style={{
+                  width: `${(100 * b.count) / featureTotal}%`,
+                  background: BAND_TONE[b.id] || INK.soft,
+                }}
+              />
+            ))}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {density.bands.map((b) => (
+              <div key={b.id} className="rounded-md border border-border/60 px-3 py-2">
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span className="inline-block size-2 rounded-sm" style={{ background: BAND_TONE[b.id] || INK.soft }} />
+                  {b.label}
+                </div>
+                <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">{b.count}</div>
+                <div className={meta}>均填充 {(b.mean_fill * 100).toFixed(1)}%</div>
+              </div>
+            ))}
+          </div>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={densityChart} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+                <CartesianGrid horizontal={false} stroke={INK.grid} />
+                <XAxis type="number" unit="%" domain={[0, 100]} tick={{ fill: INK.axis, fontSize: 10 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="name" width={72} tick={{ fill: INK.axis, fontSize: 10 }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", fontSize: 12 }}
+                  formatter={(v, _n, item) => [`${v}%`, `填充率 · ${item?.payload?.band || ""}`]}
+                  labelFormatter={(_, payload) => payload?.[0]?.payload?.full || ""}
+                />
+                <Bar dataKey="fill" radius={[0, 2, 2, 0]} isAnimationActive={false} barSize={10} maxBarSize={14}>
+                  {densityChart.map((d) => (
+                    <Cell key={d.full} fill={BAND_TONE[d.band] || INK.mid} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <p className={meta}>
+            图示最多 24 个字段（最密 + 最稀）；共 {density.features.length} 个特征。阈值：密 ≥
+            {Math.round(density.thresholds.dense * 100)}% · 半密 ≥{Math.round(density.thresholds.mid * 100)}%。
+          </p>
         </section>
 
         <section className={panel}>

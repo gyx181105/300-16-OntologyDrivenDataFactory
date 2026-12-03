@@ -361,6 +361,7 @@ def compute_metrics(table: pa.Table, fields: list, config: dict) -> dict:
         "pca": viz.get("pca"),
         "importance_proxy": viz.get("importance_proxy"),
         "observation_completeness": viz.get("observation_completeness"),
+        "field_density": viz.get("field_density"),
         "role_counts": viz.get("role_counts"),
         "label": label_block,
         "clinical_text": _unavailable("当前数据集未配置病历文本模态；Tokenizer / 语义覆盖待接入"),

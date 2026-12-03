@@ -37,20 +37,22 @@ function toViz(snap: MetricsSnapshot): TrainingViz | null {
     split,
     count: Number(count) || 0,
   }))
+  const missing_rates = (snap.missing_rank || []).map((r) => ({
+    feature: r.feature,
+    label: r.label,
+    missing: r.missing,
+    rate: r.rate,
+  }))
   return {
     split_counts,
-    missing_rates: (snap.missing_rank || []).map((r) => ({
-      feature: r.feature,
-      label: r.label,
-      missing: r.missing,
-      rate: r.rate,
-    })),
+    missing_rates,
     role_counts: roles,
     label_distribution:
       snap.label.available && snap.label.metrics
         ? { overall: snap.label.metrics.class_counts, by_split: snap.label.metrics.by_split }
         : null,
     observation_completeness: obs,
+    field_density: snap.field_density,
     correlation: corr,
     pca: {
       points: pca.points,
@@ -214,7 +216,7 @@ export function MetricsSnapshotViewer({
                   <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                   <YAxis allowDecimals={false} width={40} tick={{ fontSize: 11 }} />
                   <Tooltip />
-                  <Bar dataKey="count" fill="#d4d4d8" radius={[2, 2, 0, 0]} isAnimationActive={false} />
+                  <Bar dataKey="count" fill="#d4d4d8" radius={[2, 2, 0, 0]} isAnimationActive={false} maxBarSize={36} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -288,7 +290,7 @@ export function MetricsSnapshotViewer({
                     <XAxis dataKey="value" tick={{ fontSize: 10 }} />
                     <YAxis allowDecimals={false} width={40} />
                     <Tooltip />
-                    <Bar dataKey="count" fill="#d4d4d8" radius={[2, 2, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="count" fill="#d4d4d8" radius={[2, 2, 0, 0]} isAnimationActive={false} maxBarSize={36} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

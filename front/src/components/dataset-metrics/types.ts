@@ -76,6 +76,18 @@ export type MetricsSnapshot = {
     note?: string
   }
   observation_completeness?: { mean: number; bins: { label: string; count: number }[] }
+  field_density?: {
+    thresholds: { dense: number; mid: number }
+    bands: { id: string; label: string; count: number; mean_fill: number }[]
+    features: {
+      feature: string
+      label: string
+      fill_rate: number
+      missing_rate: number
+      band: "dense" | "mid" | "sparse" | string
+    }[]
+    note?: string
+  }
   role_counts?: { role: string; count: number }[]
   importance_proxy?: {
     method: string
