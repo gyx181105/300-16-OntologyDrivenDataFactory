@@ -282,6 +282,16 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
       },
 
       {
+        id: "timeline",
+        path: "/timeline",
+        title: "实体时间轴",
+        titleEn: "Entity Timeline",
+        description: "实体事件、观测与状态序列",
+        group: "governance",
+        icon: GitBranch,
+        status: "partial",
+      },
+      {
         id: "gir-v2", path: "/gir-v2", title: "治理生产", titleEn: "Governance",
         description: "本体策略与审核映射驱动的治理计划", group: "governance", icon: Workflow, status: "partial",
       },
