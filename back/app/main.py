@@ -80,11 +80,12 @@ async def lifespan(
         from infrastructure.model_gateway.usage_ledger import configure as configure_llm_usage
 
         configure_llm_usage(settings.database.path)
-        if settings.app.environment != "production":
-            database = DatabaseManager(settings)
-            await database.initialize()
-            await bootstrap(database)
-            app.state.database = database
+        # 元数据库在所有环境都需要（认证、数据集、用量账本读取依赖）。
+        # bootstrap 为幂等 create_all，正式迁移方案落地前用于服务器首启建表。
+        database = DatabaseManager(settings)
+        await database.initialize()
+        await bootstrap(database)
+        app.state.database = database
 
         # ----------------------------------------------------
         # 后续资源初始化位置
@@ -466,21 +467,30 @@ def create_app(
         prefix=settings.app.api_prefix,
     )
 
-    if settings.app.environment != "production":
-        from fastapi import Depends, HTTPException
-        from app.api.v1 import projects, datasets, governance, auth, course_ai
+    # 业务路由在 production 同样挂载；仅关闭 /docs（见上方 docs_enabled）。
+    from fastapi import Depends, HTTPException
+    from app.api.v1 import projects, datasets, governance, auth, course_ai
 
-        async def browser_origin(request: Request):
-            if request.method not in ("GET", "HEAD", "OPTIONS"):
-                origin = request.headers.get("origin")
-                if origin and origin not in settings.app.cors_origins:
-                    raise HTTPException(403, "Origin rejected")
+    async def browser_origin(request: Request):
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            if origin and origin not in settings.app.cors_origins:
+                raise HTTPException(403, "Origin rejected")
 
-        app.include_router(auth.router, prefix=settings.app.api_prefix,
-                           dependencies=[Depends(browser_origin)])
-        for module in (projects, datasets, governance, course_ai):
-            app.include_router(module.router, prefix=settings.app.api_prefix,
-                               dependencies=[Depends(browser_origin), Depends(auth.active_user)])
+    app.include_router(
+        auth.router,
+        prefix=settings.app.api_prefix,
+        dependencies=[Depends(browser_origin)],
+    )
+    for module in (projects, datasets, governance, course_ai):
+        app.include_router(
+            module.router,
+            prefix=settings.app.api_prefix,
+            dependencies=[
+                Depends(browser_origin),
+                Depends(auth.active_user),
+            ],
+        )
 
     return app
 
