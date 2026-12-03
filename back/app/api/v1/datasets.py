@@ -1055,7 +1055,30 @@ async def temporal_profile(project_id: str, dataset_id: str, request: Request):
         candidates = profile_temporal_fields(saved["result"]["fields"])
     except (KeyError, TypeError, ValueError):
         raise HTTPException(422, "Invalid ontology field metadata") from None
+    review = saved["result"].get("temporal_review")
+    if review:
+        by_id = {m["field_id"]: m for m in review}
+        candidates = [{**f, **by_id.get(f["field_id"], {})} for f in candidates]
     return {"updated_at": saved["updated_at"], "fields": candidates}
+
+
+@router.put("/{dataset_id}/temporal/profile")
+async def save_temporal_profile(project_id: str, dataset_id: str, request: Request, body: dict):
+    from app.services.temporal import validate_mapping
+    saved = await get_table_ontology_draft(project_id, dataset_id, request)
+    if saved.get("stale") or body.get("updated_at") != saved["updated_at"]:
+        raise HTTPException(409, "Ontology draft changed; reload before saving")
+    try:
+        mappings = validate_mapping(saved["result"]["fields"], body["fields"])
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise HTTPException(422, "Invalid temporal mapping") from None
+    result = {**saved["result"], "temporal_review": mappings}
+    updated = save_table_ontology_draft(
+        request.app.state.settings.storage.ontology_dir,
+        project_id=project_id, dataset_id=dataset_id,
+        content_hash=saved["content_hash"], sample_limit=saved["sample_limit"], result=result,
+    )
+    return {"updated_at": updated["updated_at"], "fields": mappings}
 
 
 @router.post("/{dataset_id}/table-ontology")

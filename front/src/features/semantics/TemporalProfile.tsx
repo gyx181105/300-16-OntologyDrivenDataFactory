@@ -1,40 +1,45 @@
-import { useQuery } from "@tanstack/react-query"
+import { useState } from "react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { apiClient } from "@/api/client"
 import { Button } from "@/components/ui/button"
 
-type Candidate = {
-  field_id: string
-  kind: string
-  phase: string | null
-  evidence: { sample_count: number; parseable_dates: number }
-}
+type Candidate = {field_id:string;kind:string;phase:string|null;time_ref:string|null;status:string}
+const kinds = ["unknown","static","time","observation","intervention","outcome"]
+const labels:Record<string,string> = {unknown:"未确定",static:"静态",time:"时间",observation:"观测",intervention:"干预",outcome:"结局"}
+const phases = ["baseline","preoperative","postoperative","followup"]
 
 export function TemporalProfile({projectId,datasetId,fields}:{
   projectId:string;datasetId:string;fields:{field_id:string;name:string}[]
 }) {
-  const query = useQuery({
-    queryKey:["temporal-profile",projectId,datasetId],
-    enabled:false,
-    queryFn:async()=> (await apiClient.get<{fields:Candidate[]}>(
-      "/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/temporal/profile"
-    )).data,
-  })
-  const names = new Map(fields.map(f=>[f.field_id,f.name]))
-  const candidates = query.data?.fields.filter(f=>f.kind!=="unknown") ?? []
+  const client=useQueryClient()
+  const base="/projects/"+encodeURIComponent(projectId)+"/datasets/"+encodeURIComponent(datasetId)+"/temporal/profile"
+  const [rows,setRows]=useState<Candidate[]>([])
+  const [version,setVersion]=useState("")
+  const [dirty,setDirty]=useState(false)
+  const load=useMutation({mutationFn:async()=>(await apiClient.get<{fields:Candidate[];updated_at:string}>(base)).data,
+    onSuccess:d=>{setRows(d.fields);setVersion(d.updated_at);setDirty(false)}})
+  const save=useMutation({mutationFn:async()=>(await apiClient.put<{fields:Candidate[];updated_at:string}>(base,{updated_at:version,fields:rows})).data,
+    onSuccess:d=>{setRows(d.fields);setVersion(d.updated_at);setDirty(false);void client.invalidateQueries({queryKey:["table-ontology-draft",projectId,datasetId]})}})
+  const names=new Map(fields.map(f=>[f.field_id,f.name]))
+  const times=rows.filter(r=>r.kind==="time")
+  const busy=load.isPending||save.isPending
+  function edit(id:string,patch:Partial<Candidate>){
+    setDirty(true)
+    setRows(old=>old.map(r=>r.field_id===id?{...r,...patch,status:"proposed"}:r))
+  }
   return <section className="rounded-lg border p-4 space-y-3">
     <div className="flex items-center justify-between gap-3">
-      <div><h3 className="font-semibold">时间语义分析</h3>
-      <p className="text-sm text-muted-foreground">基于已保存本体字段及代表值识别候选项，不自动确认时间关联。</p></div>
-      <Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>{query.isFetching?"分析中…":"分析时间字段"}</Button>
+      <div><h3 className="font-semibold">时间语义分析与审核</h3><p className="text-sm text-muted-foreground">人工确认字段类型、阶段和真实时间来源；未知日期保持为空。</p></div>
+      <div className="flex gap-2"><Button variant="outline" disabled={busy} onClick={()=>{if(!dirty||window.confirm("放弃未保存的时间映射？"))load.mutate()}}>加载时间字段</Button>
+      <Button disabled={busy||!version||!dirty} onClick={()=>save.mutate()}>保存审核</Button></div>
     </div>
-    {query.isError&&<p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
-    {query.data&&!query.isError&&<>
-      <p className="text-sm">总字段 {query.data.fields.length} · 时间候选 {candidates.filter(f=>f.kind==="time").length} · 阶段观测候选 {candidates.filter(f=>f.kind==="observation").length}</p>
-      <div className="max-h-80 overflow-auto"><table className="w-full text-sm text-left">
-        <thead><tr><th>字段</th><th>类型</th><th>阶段</th><th>日期样本</th></tr></thead>
-        <tbody>{candidates.map(f=><tr key={f.field_id} className="border-t"><td className="py-2">{names.get(f.field_id)??f.field_id}</td><td>{f.kind==="time"?"时间":"观测"}</td><td>{f.phase??"—"}</td><td>{f.evidence.parseable_dates}/{f.evidence.sample_count}</td></tr>)}</tbody>
-      </table></div>
-      {candidates.length===0&&<p className="text-sm text-muted-foreground">未发现明确候选；不代表原始数据不存在时间信息。</p>}
-    </>}
+    {(load.isError||save.isError)&&<p role="alert" className="text-sm text-destructive">{load.error?.message||save.error?.message}</p>}
+    {version&&<><p className="text-sm">字段 {rows.length} · 时间字段 {times.length} · {dirty?"未保存":"已加载"}</p>
+    <div className="max-h-96 overflow-auto"><table className="w-full text-sm text-left"><thead><tr><th>字段</th><th>类型</th><th>阶段</th><th>时间来源</th></tr></thead>
+    <tbody>{rows.map(r=><tr key={r.field_id} className="border-t"><td className="py-2">{names.get(r.field_id)??r.field_id}</td>
+      <td><select className="rounded border bg-background p-1" disabled={busy} value={r.kind} onChange={e=>edit(r.field_id,{kind:e.target.value,time_ref:null})}>{kinds.map(k=><option key={k} value={k}>{labels[k]}</option>)}</select></td>
+      <td><select className="rounded border bg-background p-1" disabled={busy} value={r.phase??""} onChange={e=>edit(r.field_id,{phase:e.target.value||null})}><option value="">未知</option>{phases.map(p=><option key={p}>{p}</option>)}</select></td>
+      <td><select className="rounded border bg-background p-1" disabled={busy||!["observation","intervention","outcome"].includes(r.kind)} value={r.time_ref??""} onChange={e=>edit(r.field_id,{time_ref:e.target.value||null})}><option value="">未关联</option>{times.filter(t=>t.field_id!==r.field_id).map(t=><option key={t.field_id} value={t.field_id}>{names.get(t.field_id)??t.field_id}</option>)}</select></td>
+    </tr>)}</tbody></table></div></>}
   </section>
 }

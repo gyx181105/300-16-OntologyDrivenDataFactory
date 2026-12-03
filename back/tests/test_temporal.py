@@ -24,3 +24,13 @@ def test_candidates_do_not_invent_references():
 def test_duplicate_ids_rejected():
     with pytest.raises(ValueError):
         profile_temporal_fields([{"field_id":"a"}, {"field_id":"a"}])
+
+
+def test_review_rejects_non_time_reference():
+    from app.services.temporal import validate_mapping
+    fields = [{"field_id":"a"}, {"field_id":"b"}]
+    mappings = [{"field_id":"a","kind":"static"}, {"field_id":"b","kind":"observation","time_ref":"a"}]
+    with pytest.raises(ValueError):
+        validate_mapping(fields, mappings)
+    mappings[0]["kind"] = "time"
+    assert validate_mapping(fields, mappings)[1]["status"] == "reviewed"

@@ -53,3 +53,25 @@ def profile_temporal_fields(fields: list[dict[str, Any]]) -> list[dict[str, Any]
                          "parseable_dates": valid},
         })
     return result
+
+
+def validate_mapping(fields: list[dict[str, Any]], mappings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Validate explicitly reviewed mappings; never trust client evidence."""
+    ids = {str(f["field_id"]) for f in fields}
+    if len(mappings) != len(ids) or {m.get("field_id") for m in mappings} != ids:
+        raise ValueError("Mapping must cover every field exactly once")
+    kinds = {m["field_id"]: m.get("kind") for m in mappings}
+    result = []
+    for m in mappings:
+        kind = m.get("kind")
+        phase = m.get("phase")
+        ref = m.get("time_ref")
+        if kind not in {"time", "observation", "intervention", "outcome", "static", "unknown"}:
+            raise ValueError("Invalid temporal kind")
+        if phase is not None and phase not in set(_PHASES.values()):
+            raise ValueError("Invalid phase")
+        if ref is not None and (kind not in {"observation", "intervention", "outcome"} or kinds.get(ref) != "time" or ref == m["field_id"]):
+            raise ValueError("Invalid time reference")
+        result.append({"field_id": m["field_id"], "kind": kind, "phase": phase,
+                       "time_ref": ref, "status": "reviewed"})
+    return result
