@@ -17,7 +17,7 @@ Channel B:
 但拥有独立的输出、证据和不确定性。
 
 安全原则：
-1. 模型不能创造 USTS 类型。
+1. 模型不能创造 兼容语义类型 类型。
 2. 模型不能创造本体概念。
 3. 本体映射必须符合物理类型约束。
 4. 本体映射失败不影响合法语义分类。
@@ -37,13 +37,11 @@ from pydantic import (
 
 from odge.semantic.type_system import (
     SemanticType,
-    DEFAULT_TYPES,
 )
 
 from odge.semantic.semantic_document import (
     FieldSemanticDocument,
     build_concept_documents,
-    build_usts_documents,
 )
 
 from odge.semantic.llm_reasoner import (
@@ -51,7 +49,7 @@ from odge.semantic.llm_reasoner import (
 )
 
 
-PROMPT_VERSION = "dual-semantic-mapping-0.2.0"
+PROMPT_VERSION = "dual-semantic-mapping-0.3.0"
 
 Uncertainty = Literal[
     "low",
@@ -67,7 +65,7 @@ SYSTEM_PROMPT = """
 
 任务 A：通用语义分类。
 
-判断字段属于哪一种 USTS 语义类型。
+判断字段属于哪一种 兼容语义类型 语义类型。
 该任务不依赖当前本体是否包含对应概念。
 
 例如，一个明确的业务标识符，
@@ -88,7 +86,7 @@ SYSTEM_PROMPT = """
 
 必须遵守：
 
-1. semantic_type 必须属于输入 USTS。
+1. semantic_type 必须属于输入 兼容语义类型。
 2. concept_id 必须来自输入本体，或为 null。
 3. 禁止创造新的类型和概念。
 4. 必须遵守物理类型约束。
@@ -227,17 +225,8 @@ class DualSemanticReasoner:
             for item in snapshot.concepts
         }
 
-        self.type_definitions = {
-            item.kind: item
-            for item in DEFAULT_TYPES
-        }
-
         self.concept_documents = (
             build_concept_documents(snapshot)
-        )
-
-        self.usts_documents = (
-            build_usts_documents()
         )
 
         # 按拒绝原因统计，而不是只记录总数。
@@ -314,25 +303,6 @@ class DualSemanticReasoner:
 
             return self.unknown_semantic(
                 "semantic_unknown"
-            )
-
-        definition = self.type_definitions.get(
-            semantic.semantic_type
-        )
-
-        # USTS 物理类型硬约束。
-        if (
-            definition is None
-            or document.physical_type
-            not in definition.physical_types
-        ):
-
-            self.rejections[
-                "semantic_physical_incompatible"
-            ] += 1
-
-            return self.unknown_semantic(
-                "semantic_physical_incompatible"
             )
 
         return semantic
@@ -500,8 +470,8 @@ class DualSemanticReasoner:
                 "ontology_version":
                     self.snapshot.version,
 
-                "usts":
-                    self.usts_documents,
+                "semantic_types":
+                    [kind.value for kind in SemanticType],
 
                 "concepts":
                     self.concept_documents,
