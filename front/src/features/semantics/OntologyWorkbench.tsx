@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { randomId } from "@/lib/utils"
 import { DraftGraph } from "@/components/ontology-draft-view/DraftGraph"
 import { EntityBoard } from "@/components/ontology-draft-view/EntityBoard"
 import {
@@ -363,7 +364,7 @@ export function OntologyWorkbench({
                   concepts: [
                     ...d.concepts,
                     {
-                      concept_id: crypto.randomUUID(),
+                      concept_id: randomId(),
                       label: "新概念",
                       description: "待补充",
                     },

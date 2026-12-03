@@ -1,3 +1,4 @@
+import { randomId } from "@/lib/utils"
 import {
   type QualityDimKey,
   type RuleItem,
@@ -209,7 +210,7 @@ export function createRulePack(input: {
 }): RulePack {
   const version = (input.version || "0.1.0").trim() || "0.1.0"
   const pack: RulePack = {
-    id: `pack-${crypto.randomUUID().slice(0, 8)}`,
+    id: `pack-${randomId().replace(/-/g, "").slice(0, 8)}`,
     name: input.name.trim(),
     description: (input.description || "").trim(),
     version,
