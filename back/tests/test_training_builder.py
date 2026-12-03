@@ -33,3 +33,18 @@ def test_reject_unconfirmed():
     t,f,c=fixture()
     f[1]["review"]="pending"
     with pytest.raises(ValueError): build(t,f,c,{})
+
+def test_preview_matches_export():
+    t,f,c=fixture()
+    report=build(t,f,c,{},preview=True)
+    assert report["ready"]
+    with zipfile.ZipFile(io.BytesIO(build(t,f,c,{}))) as z:
+        assert report["counts"]==json.loads(z.read("manifest.json"))["counts"]
+
+def test_preview_duplicate_entity():
+    t,f,c=fixture()
+    t=pa.concat_tables([t,t.slice(0,1)])
+    report=build(t,f,c,{},preview=True)
+    assert not report["ready"]
+    assert report["duplicate_entities"]==1
+    with pytest.raises(ValueError): build(t,f,c,{})

@@ -1520,3 +1520,13 @@ async def training_export(project_id: str, dataset_id: str, request: Request, bo
         raise HTTPException(422, str(exc)[:200]) from None
     return Response(payload, media_type="application/zip",
         headers={"Content-Disposition": 'attachment; filename="training-dataset.zip"', "Cache-Control":"no-store"})
+
+@router.post("/{dataset_id}/training/preview")
+async def training_preview(project_id: str, dataset_id: str, request: Request, body: dict):
+    from odge.training.builder import build
+    table, config = await _timeline_context(project_id, dataset_id, request)
+    try:
+        return await run_in_threadpool(build, table, config["fields"], body,
+            {"project_id": project_id, "dataset_id": dataset_id}, preview=True)
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(422, str(exc)[:200]) from None

@@ -8,7 +8,7 @@ from collections import Counter
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-def build(table, fields, config, provenance):
+def build(table, fields, config, provenance, *, preview=False):
     allowed = {f["field_id"]: f for f in fields if f.get("review") == "confirmed"}
     entity = config.get("entity_field")
     features = config.get("features")
@@ -52,6 +52,9 @@ def build(table, fields, config, provenance):
             dropped["all_features_missing"] += 1
             continue
         groups.setdefault(str(key), []).append(i)
+    duplicates = sum(len(rows) > 1 for rows in groups.values())
+    if preview and (duplicates or len(groups) < 3):
+        return {"ready": False, "source_rows": table.num_rows, "eligible_entities": len(groups), "duplicate_entities": duplicates, "excluded": dict(dropped), "counts": {}, "missing_by_feature": {}}
     if len(groups) < 3:
         raise ValueError("At least three eligible entities required")
     # A baseline export must not silently choose among multiple snapshots.
@@ -69,6 +72,8 @@ def build(table, fields, config, provenance):
                 "split_algorithm":"sha256-ranked-entity-v1","counts":{k:len(v) for k,v in splits.items()},
                 "preprocessing":"none; fit transforms on train only"}
     report = {"source_rows":table.num_rows,"eligible_entities":n,"excluded":dict(dropped),"missing_by_feature":{f:sum(not present(cols[f][groups[k][0]]) for k in keys) for f in features}}
+    if preview:
+        return {**report, "ready": True, "duplicate_entities": 0, "counts": manifest["counts"]}
     sample_ids = {k:i for i,k in enumerate(keys)}
     output = io.BytesIO()
     with zipfile.ZipFile(output,"w",zipfile.ZIP_DEFLATED) as z:
