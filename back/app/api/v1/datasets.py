@@ -1047,12 +1047,13 @@ async def get_table_ontology_draft(project_id: str, dataset_id: str, request: Re
 @router.get("/{dataset_id}/temporal/profile")
 async def temporal_profile(project_id: str, dataset_id: str, request: Request):
     """Read-only candidates from the current, scoped ontology draft."""
-    from app.services.temporal import profile_temporal_fields
+    from app.services.temporal import enrich_fields_with_business_names, profile_temporal_fields
     saved = await get_table_ontology_draft(project_id, dataset_id, request)
     if saved.get("stale"):
         raise HTTPException(409, "Ontology draft is stale")
     try:
-        candidates = profile_temporal_fields(saved["result"]["fields"])
+        fields = enrich_fields_with_business_names(saved["result"])
+        candidates = profile_temporal_fields(fields)
     except (KeyError, TypeError, ValueError):
         raise HTTPException(422, "Invalid ontology field metadata") from None
     review = saved["result"].get("temporal_review")

@@ -1,4 +1,8 @@
-from app.services.temporal import normalize_date, profile_temporal_fields
+from app.services.temporal import (
+    enrich_fields_with_business_names,
+    normalize_date,
+    profile_temporal_fields,
+)
 import pytest
 
 
@@ -19,6 +23,42 @@ def test_candidates_do_not_invent_references():
     assert [f["kind"] for f in result] == ["time", "observation", "unknown"]
     assert result[1]["phase"] == "preoperative"
     assert all(f["time_ref"] is None and f["status"] == "proposed" for f in result)
+
+
+def test_name_and_business_name_propose_time_without_examples():
+    fields = [
+        {"field_id": "a", "name": "death_time", "physical_type": "string", "examples": []},
+        {"field_id": "b", "name": "death_or_last_visit_date", "physical_type": "string"},
+        {"field_id": "c", "name": "基线_birth_date", "physical_type": "string", "examples": ["x", "y"]},
+        {"field_id": "d", "name": "col_x", "business_name": "死亡时间", "physical_type": "string"},
+    ]
+    result = profile_temporal_fields(fields)
+    assert [f["kind"] for f in result] == ["time", "time", "time", "time"]
+    assert result[2]["phase"] == "baseline"
+    assert all(f["evidence"]["name_hint"] for f in result)
+
+
+def test_enrich_fields_uses_draft_business_name():
+    result = {
+        "fields": [{"field_id": "a", "name": "col_x", "physical_type": "string"}],
+        "draft": {"mappings": [{"field_id": "a", "business_name": "死亡或末次就诊日期"}]},
+        "business_names": {},
+    }
+    enriched = enrich_fields_with_business_names(result)
+    assert enriched[0]["business_name"] == "死亡或末次就诊日期"
+    assert profile_temporal_fields(enriched)[0]["kind"] == "time"
+
+
+def test_name_heuristics_skip_duration_and_count_fields():
+    fields = [
+        {"field_id": "a", "name": "times_of_inhospitalization", "examples": [1, 2]},
+        {"field_id": "b", "name": "postoperative_inhospital_length", "examples": [7]},
+        {"field_id": "c", "name": "基线_gender", "examples": ["男"]},
+    ]
+    result = profile_temporal_fields(fields)
+    assert [f["kind"] for f in result] == ["unknown", "observation", "observation"]
+    assert result[1]["phase"] == "postoperative"
+    assert result[2]["phase"] == "baseline"
 
 
 def test_duplicate_ids_rejected():

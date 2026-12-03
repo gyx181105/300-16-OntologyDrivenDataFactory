@@ -10,6 +10,15 @@ _PHASES = {"术前": "preoperative", "术后": "postoperative", "基线": "basel
            "随访": "followup", "preoperative": "preoperative",
            "postoperative": "postoperative", "baseline": "baseline",
            "followup": "followup"}
+# 对齐 table_ontology_promote 的日期词，并覆盖 *_date / *_time；不做 USTS。
+_TIME_NAME = re.compile(
+    r"(日期|时间|出生|生日|birth)|(?:^|_)(date|time|datetime)(?:$|_)",
+    re.IGNORECASE,
+)
+_NOT_TIME_NAME = re.compile(
+    r"(times_of|duration|interval|inhospital_length|_length$|^age$|_age$|住院天数|时长)",
+    re.IGNORECASE,
+)
 
 
 def normalize_date(value: Any) -> str | None:
@@ -26,6 +35,41 @@ def normalize_date(value: Any) -> str | None:
         return None
 
 
+def _label(field: dict[str, Any]) -> str:
+    name = str(field.get("name", "")).strip()
+    business = str(field.get("business_name") or "").strip()
+    return f"{name} {business}".strip()
+
+
+def _name_hints_time(label: str) -> bool:
+    if not label or _NOT_TIME_NAME.search(label):
+        return False
+    return bool(_TIME_NAME.search(label))
+
+
+def enrich_fields_with_business_names(result: dict[str, Any]) -> list[dict[str, Any]]:
+    """Attach draft business_name onto source fields for temporal profiling."""
+    fields = list(result.get("fields") or [])
+    overrides = result.get("business_names") or {}
+    mappings = {
+        m["field_id"]: m
+        for m in ((result.get("draft") or {}).get("mappings") or [])
+        if isinstance(m, dict) and m.get("field_id")
+    }
+    enriched: list[dict[str, Any]] = []
+    for field in fields:
+        fid = field["field_id"]
+        business = (
+            overrides.get(fid)
+            or (mappings.get(fid) or {}).get("business_name")
+            or field.get("business_name")
+            or ""
+        )
+        business = str(business).strip()
+        enriched.append({**field, "business_name": business} if business else dict(field))
+    return enriched
+
+
 def profile_temporal_fields(fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Return unapproved candidates keyed by stable field IDs.
 
@@ -37,20 +81,26 @@ def profile_temporal_fields(fields: list[dict[str, Any]]) -> list[dict[str, Any]
         raise ValueError("Duplicate field IDs")
     result = []
     for field, field_id in zip(fields, ids):
+        label = _label(field)
         name = str(field.get("name", ""))
         physical = str(field.get("physical_type", "")).lower()
         examples = [v for v in (field.get("examples") or []) if v is not None and v != ""]
         valid = sum(normalize_date(v) is not None for v in examples)
-        phase = next((p for token, p in _PHASES.items() if token in name.lower()), None)
+        phase = next((p for token, p in _PHASES.items() if token in name.lower() or token in label.lower()), None)
         date_type = physical.startswith(("date", "timestamp", "datetime"))
-        kind = "time" if date_type or (examples and valid == len(examples)) else "unknown"
+        name_hint = _name_hints_time(label)
+        kind = "time" if date_type or (examples and valid == len(examples)) or name_hint else "unknown"
         if kind == "unknown" and phase:
             kind = "observation"
         result.append({
             "field_id": field_id, "kind": kind, "phase": phase,
             "time_ref": None, "anchor_ref": None, "status": "proposed",
-            "evidence": {"physical_type": physical, "sample_count": len(examples),
-                         "parseable_dates": valid},
+            "evidence": {
+                "physical_type": physical,
+                "sample_count": len(examples),
+                "parseable_dates": valid,
+                "name_hint": name_hint,
+            },
         })
     return result
 
