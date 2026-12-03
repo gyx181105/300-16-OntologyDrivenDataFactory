@@ -6,8 +6,6 @@ import atexit
 from datetime import datetime, timezone
 from odge.evaluation.telemetry import delta
 from odge.retrieval.index_manager import IndexManager
-from odge.context.builder import build_graph
-from odge.context.features import context_features
 from odge.evidence.contracts import Evidence
 from threading import Lock
 from infrastructure.model_gateway.configuration import load_models_config
@@ -16,7 +14,6 @@ from infrastructure.vectorstore.qdrant_hybrid import QdrantHybridStore, IndexSco
 from odge.retrieval.hybrid_pipeline import HybridRetrievalPipeline, ConceptDocument
 from odge.engine.cognitive_engine import CognitiveEngine
 from odge.semantic.document_v2 import FieldDocument
-from odge.semantic.classifier import SemanticClassifier
 from app.services.inspection import inspect_snapshot
 
 _lock = Lock()
@@ -68,9 +65,6 @@ def inspect_cognitive(root,dataset,snapshot,project_id,records,offset,limit):
         selected=profile.fields[offset:offset+limit]
         scope=IndexScope(project_id=project_id,ontology_id=snapshot.ontology_id,
             ontology_version=snapshot.version,index_revision=index_revision(snapshot,config))
-        classifier=SemanticClassifier()
-        first={f.ordinal:classifier.recognize(f) for f in profile.fields}
-        context=context_features(build_graph(profile),first)
         context_elapsed=time.perf_counter()-context_started
         gateway,reused=runtime(config)
         before=gateway.observation_snapshot()
@@ -92,11 +86,11 @@ def inspect_cognitive(root,dataset,snapshot,project_id,records,offset,limit):
             fields=[]
             for f in selected:
                 field_started=time.perf_counter()
-                recognized=classifier.recognize(f,context=context.get(f.ordinal))
+                # Business semantics are inferred by the model, not a rule classifier.
                 field=FieldDocument(field_id=f"f{f.ordinal}",name=f.name,
-                    physical_type=f.inferred_type,initial_semantic=recognized.kind)
+                    physical_type=f.inferred_type,initial_semantic="unknown")
                 result=engine.inspect(scope=scope,snapshot=snapshot,snapshot_id=dataset.id,
-                    field=field,reviewed_records=records,reasoning_enabled=reasoning,semantic_recognition=recognized,profile_evidence=profile_support(snapshot,f,recognized,context.get(f.ordinal,{})))
+                    field=field,reviewed_records=records,reasoning_enabled=reasoning)
                 fields.append({"name":f.name,"sir":result,"elapsed_seconds":time.perf_counter()-field_started})
             telemetry=delta(before,gateway.observation_snapshot())
             telemetry["stages"]={"profiling":profile_elapsed,"context":context_elapsed,"index":index_elapsed,
