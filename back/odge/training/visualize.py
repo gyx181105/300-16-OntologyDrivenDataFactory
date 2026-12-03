@@ -1,0 +1,244 @@
+"""Lightweight training-set diagnostics for preview charts. No fitted model registry."""
+from __future__ import annotations
+
+from collections import Counter
+import math
+import numpy as np
+
+
+def _present(v):
+    return v is not None and bool(str(v).strip()) and not (isinstance(v, float) and not math.isfinite(v))
+
+
+def _as_float(v):
+    if not _present(v):
+        return np.nan
+    if isinstance(v, bool):
+        return 1.0 if v else 0.0
+    if isinstance(v, (int, float)) and math.isfinite(float(v)):
+        return float(v)
+    try:
+        return float(str(v).strip())
+    except (TypeError, ValueError):
+        return np.nan
+
+
+def _labels(allowed, field_ids):
+    return {fid: allowed[fid].get("label") or allowed[fid].get("name") or fid for fid in field_ids}
+
+
+def _numeric_matrix(table, allowed, features, row_indices, max_features=24):
+    scored = []
+    for fid in features:
+        values = [_as_float(table.column(allowed[fid]["ordinal"])[i].as_py()) for i in row_indices]
+        arr = np.asarray(values, dtype=float)
+        finite = np.isfinite(arr)
+        if finite.sum() < max(3, len(row_indices) * 0.05):
+            continue
+        scored.append((finite.mean(), fid, arr))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    picked = scored[:max_features]
+    if not picked:
+        return [], np.empty((len(row_indices), 0))
+    ids = [fid for _, fid, _ in picked]
+    mat = np.column_stack([arr for _, _, arr in picked])
+    return ids, mat
+
+
+def _impute_column_mean(mat):
+    out = mat.copy()
+    for j in range(out.shape[1]):
+        col = out[:, j]
+        finite = np.isfinite(col)
+        if not finite.any():
+            out[:, j] = 0.0
+            continue
+        fill = float(np.nanmean(col[finite]))
+        col[~finite] = fill
+        out[:, j] = col
+    return out
+
+
+def build_viz(table, allowed, features, label, keys, groups, splits, roles):
+    n = len(keys)
+    labels = _labels(allowed, features + ([label] if label else []))
+    row_indices = [groups[k][0] for k in keys]
+    split_of = {}
+    for split_name, members in splits.items():
+        for k in members:
+            split_of[k] = split_name
+
+    missing_rates = sorted(
+        [
+            {
+                "feature": fid,
+                "label": labels.get(fid, fid),
+                "missing": int(sum(not _present(table.column(allowed[fid]["ordinal"])[groups[k][0]].as_py()) for k in keys)),
+                "rate": round(
+                    sum(not _present(table.column(allowed[fid]["ordinal"])[groups[k][0]].as_py()) for k in keys) / n,
+                    4,
+                ),
+            }
+            for fid in features
+        ],
+        key=lambda x: (-x["rate"], x["feature"]),
+    )
+
+    completeness = []
+    for k in keys:
+        i = groups[k][0]
+        observed = sum(_present(table.column(allowed[f]["ordinal"])[i].as_py()) for f in features)
+        completeness.append(observed / max(1, len(features)))
+    bins = [0, 0.25, 0.5, 0.75, 1.0001]
+    bin_labels = ["0–25%", "25–50%", "50–75%", "75–100%"]
+    hist = [0] * 4
+    for c in completeness:
+        for bi in range(4):
+            if bins[bi] <= c < bins[bi + 1]:
+                hist[bi] += 1
+                break
+    observation = {
+        "mean": round(float(np.mean(completeness)), 4) if completeness else 0.0,
+        "bins": [{"label": bin_labels[i], "count": hist[i]} for i in range(4)],
+    }
+
+    label_distribution = None
+    if label:
+        overall = Counter()
+        by_split = {s: Counter() for s in splits}
+        for k in keys:
+            raw = table.column(allowed[label]["ordinal"])[groups[k][0]].as_py()
+            key = str(raw) if _present(raw) else "<missing>"
+            overall[key] += 1
+            by_split[split_of[k]][key] += 1
+        top = overall.most_common(12)
+        label_distribution = {
+            "overall": [{"value": v, "count": c} for v, c in top],
+            "by_split": {
+                s: [{"value": v, "count": c} for v, c in ctr.most_common(12)]
+                for s, ctr in by_split.items()
+            },
+        }
+
+    feature_ids, mat = _numeric_matrix(table, allowed, features, row_indices)
+    correlation = {"features": [], "matrix": [], "top_pairs": [], "note": "仅数值可解析字段；最多 24 列"}
+    pca = {"points": [], "explained_variance": [], "features_used": [], "note": "PCA 2D（列均值填补缺失）；非正式嵌入"}
+    importance = {
+        "method": "none",
+        "items": [],
+        "note": "非正式 SHAP。正式 SHAP 需模型工厂中的已训练模型。",
+    }
+
+    if feature_ids and mat.shape[1] >= 2:
+        filled = _impute_column_mean(mat)
+        # Correlation
+        with np.errstate(invalid="ignore"):
+            corr = np.corrcoef(filled, rowvar=False)
+        corr = np.nan_to_num(corr, nan=0.0)
+        correlation["features"] = [{"id": fid, "label": labels.get(fid, fid)} for fid in feature_ids]
+        correlation["matrix"] = [[round(float(corr[i, j]), 3) for j in range(len(feature_ids))] for i in range(len(feature_ids))]
+        pairs = []
+        for i in range(len(feature_ids)):
+            for j in range(i + 1, len(feature_ids)):
+                pairs.append({
+                    "a": labels.get(feature_ids[i], feature_ids[i]),
+                    "b": labels.get(feature_ids[j], feature_ids[j]),
+                    "corr": round(float(corr[i, j]), 3),
+                })
+        pairs.sort(key=lambda p: (-abs(p["corr"]), p["a"], p["b"]))
+        correlation["top_pairs"] = pairs[:12]
+
+        # PCA
+        centered = filled - filled.mean(axis=0, keepdims=True)
+        std = centered.std(axis=0, keepdims=True)
+        std[std < 1e-9] = 1.0
+        standardized = centered / std
+        sample_n = min(len(keys), 2500)
+        rng = np.random.default_rng(42)
+        sample_idx = np.sort(rng.choice(len(keys), size=sample_n, replace=False)) if len(keys) > sample_n else np.arange(len(keys))
+        u, s, vt = np.linalg.svd(standardized[sample_idx], full_matrices=False)
+        total = float((s ** 2).sum()) or 1.0
+        explained = [round(float((s[i] ** 2) / total), 4) for i in range(min(2, len(s)))]
+        coords = u[:, :2] * s[:2]
+        pca["explained_variance"] = explained
+        pca["features_used"] = [labels.get(fid, fid) for fid in feature_ids]
+        pca["points"] = [
+            {
+                "x": round(float(coords[i, 0]), 4),
+                "y": round(float(coords[i, 1]), 4) if coords.shape[1] > 1 else 0.0,
+                "split": split_of[keys[int(sample_idx[i])]],
+            }
+            for i in range(len(sample_idx))
+        ]
+
+        # Importance proxy
+        train_keys = splits.get("train") or keys
+        train_idx = [keys.index(k) for k in train_keys if k in split_of]
+        if label and train_idx:
+            y_raw = [table.column(allowed[label]["ordinal"])[groups[keys[i]][0]].as_py() for i in train_idx]
+            y_num = np.asarray([_as_float(v) for v in y_raw], dtype=float)
+            if np.isfinite(y_num).sum() < max(3, len(train_idx) * 0.5):
+                # categorical label codes
+                codes = {v: i for i, v in enumerate(sorted({str(v) for v in y_raw if _present(v)}))}
+                y_num = np.asarray([codes.get(str(v), np.nan) for v in y_raw], dtype=float)
+            x_train = filled[train_idx]
+            mask = np.isfinite(y_num)
+            if mask.sum() >= 3 and x_train.shape[1] > 0:
+                x = x_train[mask]
+                y = y_num[mask]
+                x = (x - x.mean(axis=0)) / np.clip(x.std(axis=0), 1e-9, None)
+                y = (y - y.mean()) / (y.std() if y.std() > 1e-9 else 1.0)
+                # ridge
+                lam = 1.0
+                xtx = x.T @ x + lam * np.eye(x.shape[1])
+                try:
+                    coef = np.linalg.solve(xtx, x.T @ y)
+                    scores = np.abs(coef)
+                    order = np.argsort(-scores)
+                    importance = {
+                        "method": "ridge_abs_coef",
+                        "items": [
+                            {
+                                "feature": feature_ids[int(j)],
+                                "label": labels.get(feature_ids[int(j)], feature_ids[int(j)]),
+                                "score": round(float(scores[int(j)]), 4),
+                            }
+                            for j in order[:15]
+                        ],
+                        "note": "线性 Ridge |coef| 近似贡献，非正式 SHAP；正式 SHAP 需模型工厂已训练模型。",
+                    }
+                except np.linalg.LinAlgError:
+                    pass
+        if importance["method"] == "none" and feature_ids:
+            var = filled.var(axis=0)
+            order = np.argsort(-var)
+            importance = {
+                "method": "variance",
+                "items": [
+                    {
+                        "feature": feature_ids[int(j)],
+                        "label": labels.get(feature_ids[int(j)], feature_ids[int(j)]),
+                        "score": round(float(var[int(j)]), 4),
+                    }
+                    for j in order[:15]
+                ],
+                "note": "无可用标签时用方差作显著性近似，非正式 SHAP。",
+            }
+
+    return {
+        "split_counts": [
+            {"split": "train", "count": len(splits.get("train", []))},
+            {"split": "validation", "count": len(splits.get("validation", []))},
+            {"split": "test", "count": len(splits.get("test", []))},
+        ],
+        "missing_rates": missing_rates[:20],
+        "role_counts": [
+            {"role": role, "count": count}
+            for role, count in sorted(Counter(v["training_role"] for v in roles.values()).items())
+        ],
+        "label_distribution": label_distribution,
+        "observation_completeness": observation,
+        "correlation": correlation,
+        "pca": pca,
+        "importance_proxy": importance,
+    }

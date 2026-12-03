@@ -1,4 +1,6 @@
 import { TrainingDatasetPage } from "@/features/training-datasets/TrainingDatasetPage"
+import { TrainingBuildListPage } from "@/features/training-datasets/builds/TrainingBuildListPage"
+import { TrainingBuildDetailPage } from "@/features/training-datasets/builds/TrainingBuildDetailPage"
 import { TimelinePage } from "@/features/timeline/TimelinePage"
 import { CourseProcessPage } from "@/features/course-process/CourseProcessPage"
 import { EvaluationPage } from "@/features/evaluation/EvaluationPage"
@@ -25,6 +27,7 @@ import {
       FolderKanban,
       Database,
       Table2,
+      List,
       ListTree,
       ChartNoAxesCombined,
       BrainCircuit,
@@ -345,7 +348,30 @@ import { LlmUsagePage } from "@/features/settings/LlmUsagePage"
         icon: GitBranch,
         status: "partial",
       },
-      { id: "training-datasets", path: "/training-datasets", title: "训练数据集", titleEn: "Training Dataset Builder", description: "按训练任务构建实体级数据集", group: "quality", icon: Table2, status: "partial" },
+      { id: "training-datasets", path: "/training-datasets", title: "训练数据集", titleEn: "Training Datasets", description: "训练数据工厂导出与 Dataset Analytics 分析（指标引擎）", group: "quality", icon: Table2, status: "partial" },
+      { id: "training-builds", path: "/training-builds", title: "训练列表", titleEn: "Training Builds", description: "已构建训练集包、指标快照与下载", group: "quality", icon: List, status: "partial" },
+      {
+        id: "training-build-quality",
+        path: "/training-builds/:buildId/quality",
+        title: "质量指标",
+        titleEn: "Training Build Quality",
+        description: "单条已构建训练集的质量与缺失分析",
+        group: "quality",
+        icon: List,
+        status: "partial",
+        hidden: true,
+      },
+      {
+        id: "training-build-detail",
+        path: "/training-builds/:buildId",
+        title: "训练集详情",
+        titleEn: "Training Build Detail",
+        description: "单条已构建训练集的规模与配置",
+        group: "quality",
+        icon: List,
+        status: "partial",
+        hidden: true,
+      },
       {
         id: "exports",
         path: "/exports",
@@ -568,6 +594,9 @@ import { LlmUsagePage } from "@/features/settings/LlmUsagePage"
         case "exports": return <AssetPage />
         case "export-detail": return <AssetDetailPage />
         case "training-datasets": return <TrainingDatasetPage />
+        case "training-builds": return <TrainingBuildListPage />
+        case "training-build-detail": return <TrainingBuildDetailPage mode="detail" />
+        case "training-build-quality": return <TrainingBuildDetailPage mode="quality" />
         case "timeline": return <TimelinePage />
         case "course-process": return <CourseProcessPage />
         case "gir-v2": return <GirV2Page />

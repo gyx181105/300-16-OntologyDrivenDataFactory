@@ -1505,7 +1505,14 @@ async def course_process_records(project_id: str, dataset_id: str, request: Requ
 @router.get("/{dataset_id}/training/config")
 async def training_config(project_id: str, dataset_id: str, request: Request):
     _, config = await _timeline_context(project_id, dataset_id, request)
-    return {"fields": [f for f in config["fields"] if f.get("review") == "confirmed"]}
+    return {
+        "fields": [f for f in config["fields"] if f.get("review") == "confirmed"],
+        "diagnostics": config.get("diagnostics"),
+        "modes": {
+            "active": ["static", "self_supervised", "supervised"],
+            "placeholder": ["temporal", "transition"],
+        },
+    }
 
 @router.post("/{dataset_id}/training/export")
 async def training_export(project_id: str, dataset_id: str, request: Request, body: dict):
@@ -1530,3 +1537,96 @@ async def training_preview(project_id: str, dataset_id: str, request: Request, b
             {"project_id": project_id, "dataset_id": dataset_id}, preview=True)
     except (ValueError, TypeError, KeyError) as exc:
         raise HTTPException(422, str(exc)[:200]) from None
+
+@router.post("/{dataset_id}/training/analytics")
+async def training_analytics(project_id: str, dataset_id: str, request: Request, body: dict):
+    """Dataset Metrics Engine snapshot for Training Dataset Analytics UI."""
+    from odge.training.metrics import compute_metrics
+    table, config = await _timeline_context(project_id, dataset_id, request)
+    try:
+        return await run_in_threadpool(compute_metrics, table, config["fields"], body)
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(422, str(exc)[:200]) from None
+
+@router.post("/{dataset_id}/training/builds")
+async def training_build_create(project_id: str, dataset_id: str, request: Request, body: dict):
+    """Build package, compute metrics, persist, and return build metadata (JSON)."""
+    from odge.training.builder import build
+    from odge.training.metrics import compute_metrics
+    from app.services.training_builds import create_build, row_to_detail
+    table, config = await _timeline_context(project_id, dataset_id, request)
+    fields = config["fields"]
+    try:
+        payload = await run_in_threadpool(
+            build, table, fields, body, {"project_id": project_id, "dataset_id": dataset_id}
+        )
+        metrics = await run_in_threadpool(compute_metrics, table, fields, body)
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(422, str(exc)[:200]) from None
+    async with request.app.state.database.session() as session:
+        row = await create_build(
+            session,
+            project_id=project_id,
+            dataset_id=dataset_id,
+            exports_dir=request.app.state.settings.storage.exports_dir,
+            zip_bytes=payload,
+            config=body,
+            metrics=metrics,
+            name=body.get("build_name"),
+        )
+        await session.commit()
+        return row_to_detail(row)
+
+@router.get("/{dataset_id}/training/builds")
+async def training_build_list(project_id: str, dataset_id: str, request: Request):
+    from app.services.training_builds import list_builds
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session, project_id, dataset_id)
+        return {"items": await list_builds(session, project_id, dataset_id)}
+
+@router.get("/{dataset_id}/training/builds/{build_id}")
+async def training_build_detail(project_id: str, dataset_id: str, build_id: str, request: Request):
+    from app.services.training_builds import get_build, row_to_detail
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session, project_id, dataset_id)
+        row = await get_build(session, project_id, dataset_id, build_id)
+        if not row:
+            raise HTTPException(404, "Training build not found")
+        return row_to_detail(row)
+
+@router.get("/{dataset_id}/training/builds/{build_id}/download")
+async def training_build_download(project_id: str, dataset_id: str, build_id: str, request: Request):
+    from fastapi.responses import FileResponse
+    from pathlib import Path
+    from app.services.training_builds import get_build
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session, project_id, dataset_id)
+        row = await get_build(session, project_id, dataset_id, build_id)
+        if not row:
+            raise HTTPException(404, "Training build not found")
+        path = Path(request.app.state.settings.storage.exports_dir) / row.package_uri
+        if not path.is_file():
+            raise HTTPException(404, "Package file missing")
+        return FileResponse(
+            path,
+            media_type="application/zip",
+            filename=f"{row.name}.zip",
+            headers={"Cache-Control": "no-store"},
+        )
+
+@router.delete("/{dataset_id}/training/builds/{build_id}")
+async def training_build_delete(project_id: str, dataset_id: str, build_id: str, request: Request):
+    from app.services.training_builds import delete_build
+    async with request.app.state.database.session() as session:
+        await scoped_dataset(session, project_id, dataset_id)
+        ok = await delete_build(
+            session,
+            request.app.state.settings.storage.exports_dir,
+            project_id,
+            dataset_id,
+            build_id,
+        )
+        if not ok:
+            raise HTTPException(404, "Training build not found")
+        await session.commit()
+        return {"ok": True}

@@ -14,6 +14,7 @@ from app.models import (
     asset_v2,
     sir_v2,
     llm_usage,
+    training_build,
 )
 
 async def bootstrap(manager):
