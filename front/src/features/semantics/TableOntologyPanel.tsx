@@ -1,3 +1,4 @@
+import { TemporalProfile } from "./TemporalProfile"
 import { SemanticProduction } from "./SemanticProduction"
 import { OntologyWorkbench, type EditPayload } from "./OntologyWorkbench"
 import { useEffect, useState } from "react"
@@ -338,6 +339,7 @@ export function TableOntologyPanel({projectId,datasetId}:{projectId:string;datas
         </p>
       )}
       {save.isSuccess&&!dirty&&!promote.isSuccess&&<p role="status" className="text-sm text-muted-foreground">编辑与审核已保存</p>}
+      <TemporalProfile key={savedDraft.updated_at} projectId={projectId} datasetId={datasetId} fields={result.fields}/>
       <OntologyWorkbench
         key={`${projectId}:${datasetId}:${savedDraft.updated_at}`}
         draft={result.draft}
