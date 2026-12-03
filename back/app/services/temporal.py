@@ -6,10 +6,27 @@ from datetime import date, datetime
 from typing import Any
 
 _DATE = re.compile(r"^\d{4}[-/]\d{1,2}[-/]\d{1,2}$")
-_PHASES = {"术前": "preoperative", "术后": "postoperative", "基线": "baseline",
-           "随访": "followup", "preoperative": "preoperative",
-           "postoperative": "postoperative", "baseline": "baseline",
-           "followup": "followup"}
+# Longer / more specific tokens first so「治疗前」不会先命中「治疗」。
+_PHASES = {
+    "治疗前": "preoperative",
+    "术前": "preoperative",
+    "确诊": "preoperative",
+    "术后": "postoperative",
+    "复查": "postoperative",
+    "稳定期": "followup",
+    "稳定": "followup",
+    "基线": "baseline",
+    "随访": "followup",
+    "治疗期": "treatment",
+    "治疗": "treatment",
+    "手术": "treatment",
+    "preoperative": "preoperative",
+    "postoperative": "postoperative",
+    "baseline": "baseline",
+    "followup": "followup",
+    "treatment": "treatment",
+    "stable": "followup",
+}
 # 对齐 table_ontology_promote 的日期词，并覆盖 *_date / *_time；不做 USTS。
 _TIME_NAME = re.compile(
     r"(日期|时间|出生|生日|birth)|(?:^|_)(date|time|datetime)(?:$|_)",
@@ -21,18 +38,50 @@ _NOT_TIME_NAME = re.compile(
 )
 
 
+_DATE_FORMATS = (
+    "%Y-%m-%d",
+    "%Y/%m/%d",
+    "%Y-%m-%d %H:%M:%S",
+    "%Y/%m/%d %H:%M:%S",
+    "%Y-%m-%dT%H:%M:%S",
+    "%Y-%m-%d %H:%M",
+    "%Y/%m/%d %H:%M",
+    # US / Excel exports common in clinical CSV dumps
+    "%m/%d/%Y",
+    "%m/%d/%Y %H:%M",
+    "%m/%d/%Y %H:%M:%S",
+)
+
+
 def normalize_date(value: Any) -> str | None:
     """Accept explicit calendar dates only; do not invent precision."""
     if isinstance(value, datetime):
         return value.date().isoformat()
     if isinstance(value, date):
         return value.isoformat()
-    if not isinstance(value, str) or not _DATE.fullmatch(value.strip()):
+    if not isinstance(value, str):
         return None
-    try:
-        return datetime.strptime(value.strip().replace("/", "-"), "%Y-%m-%d").date().isoformat()
-    except ValueError:
+    text = value.strip()
+    if not text:
         return None
+    if _DATE.fullmatch(text):
+        try:
+            return datetime.strptime(text.replace("/", "-"), "%Y-%m-%d").date().isoformat()
+        except ValueError:
+            return None
+    # Datetime strings → calendar day only; strip timezone / fractional seconds.
+    candidate = text.replace("Z", "").split("+", 1)[0].strip()
+    if "." in candidate and ("T" in candidate or " " in candidate):
+        candidate = candidate.split(".", 1)[0]
+    # Prefer original slash forms first so US m/d/Y is not mangled into Y-m-d attempts.
+    variants = (candidate, candidate.replace("/", "-"))
+    for raw in variants:
+        for fmt in _DATE_FORMATS:
+            try:
+                return datetime.strptime(raw, fmt).date().isoformat()
+            except ValueError:
+                continue
+    return None
 
 
 def _label(field: dict[str, Any]) -> str:
@@ -87,6 +136,9 @@ def profile_temporal_fields(fields: list[dict[str, Any]]) -> list[dict[str, Any]
         examples = [v for v in (field.get("examples") or []) if v is not None and v != ""]
         valid = sum(normalize_date(v) is not None for v in examples)
         phase = next((p for token, p in _PHASES.items() if token in name.lower() or token in label.lower()), None)
+        low = f"{name} {label}".lower()
+        if phase is None and re.search(r"last_visit|death_or_last|随访|末次就诊", low):
+            phase = "followup"
         date_type = physical.startswith(("date", "timestamp", "datetime"))
         name_hint = _name_hints_time(label)
         kind = "time" if date_type or (examples and valid == len(examples)) or name_hint else "unknown"
@@ -198,6 +250,78 @@ def hydrate_draft_temporal(result: dict[str, Any]) -> dict[str, Any]:
             "phase": phase,
             "time_ref": time_ref,
         })
+    linked = _link_time_refs(result.get("fields") or [], next_mappings)
+    if linked is not next_mappings:
+        changed = True
+        next_mappings = linked
     if not changed:
         return result
     return {**result, "draft": {**draft, "mappings": next_mappings}}
+
+
+def _link_time_refs(
+    fields: list[dict[str, Any]], mappings: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Attach timed fields to a same-phase / name-matched date anchor when unset."""
+    names = {
+        str(f.get("field_id")): str(f.get("name") or f.get("business_name") or "")
+        for f in fields
+        if isinstance(f, dict) and f.get("field_id")
+    }
+    anchors = [
+        m for m in mappings
+        if isinstance(m, dict) and m.get("temporal_role") == "anchor"
+    ]
+    if not anchors:
+        return mappings
+
+    def pick(*needles: str) -> str | None:
+        for m in anchors:
+            label = names.get(str(m["field_id"]), "").lower()
+            if any(n in label for n in needles):
+                return str(m["field_id"])
+        return None
+
+    by_phase: dict[str, str] = {}
+    for m in anchors:
+        phase = m.get("phase")
+        fid = str(m["field_id"])
+        if phase and phase not in by_phase:
+            by_phase[str(phase)] = fid
+
+    fallback = {
+        "preoperative": pick("确诊日期", "治疗前", "术前日期", "diagnosis"),
+        "treatment": pick("手术日期", "surgery", "治疗期日期"),
+        "postoperative": pick("复查日期", "术后复查", "postoperative", "术后日期"),
+        "followup": pick("稳定期复查", "随访日期", "followup", "stable"),
+        "baseline": pick("基线", "birth_date", "出生"),
+    }
+    out: list[dict[str, Any]] = []
+    changed = False
+    for m in mappings:
+        if not isinstance(m, dict) or m.get("temporal_role") != "timed":
+            out.append(m)
+            continue
+        if m.get("time_ref"):
+            out.append(m)
+            continue
+        phase = m.get("phase")
+        ref = (by_phase.get(str(phase)) if phase else None) or (
+            fallback.get(str(phase)) if phase else None
+        )
+        label = names.get(str(m["field_id"]), "").lower()
+        if not ref:
+            if "surgery" in label or "treatment" in label:
+                ref = fallback["treatment"]
+            elif "preoperative" in label or "术前" in label:
+                ref = fallback["preoperative"]
+            elif "postoperative" in label or "术后" in label:
+                ref = fallback["postoperative"]
+            elif "followup" in label or "stable" in label or "随访" in label:
+                ref = fallback["followup"]
+        if ref and ref != m.get("field_id"):
+            changed = True
+            out.append({**m, "time_ref": ref})
+        else:
+            out.append(m)
+    return out if changed else mappings

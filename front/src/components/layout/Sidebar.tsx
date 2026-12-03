@@ -5,7 +5,7 @@ import { appRoutes, navigationGroups } from "@/app/router"
 import { cn } from "@/lib/utils"
 
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const businessIds=["dashboard","datasets","profiling","cognitive-v2","gir-v2","timeline","exports"]
+  const businessIds=["dashboard","datasets","profiling","cognitive-v2","gir-v2","timeline","course-process","exports"]
   const {pathname}=useLocation()
   const [advanced,setAdvanced]=useState(false)
   const groups=[{id:"business",title:"业务工作空间",routes:businessIds.flatMap(id=>appRoutes.filter(r=>r.id===id&&!r.hidden))},...navigationGroups.map(g=>({...g,routes:appRoutes.filter(r=>r.group===g.id&&!businessIds.includes(r.id)&&!r.hidden)})).filter(g=>g.routes.length)]

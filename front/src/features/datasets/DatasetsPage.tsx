@@ -2,7 +2,11 @@ import { useEffect, useState, type FormEvent } from "react"
 import { Link } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { useProjects } from "@/hooks/use-projects"
-import { useDatasets, useUploadDataset } from "@/hooks/use-datasets"
+import {
+  useDatasets,
+  useDeleteDataset,
+  useUploadDataset,
+} from "@/hooks/use-datasets"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import { WorkspaceLayout } from "@/layouts/WorkspaceLayout"
 import { EmptyState } from "@/components/common/EmptyState"
@@ -21,6 +25,12 @@ import {
 import { apiClient } from "@/api/client"
 
 const PREVIEW_PAGE = 20
+
+function formatUploadTime(iso: string) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString("zh-CN")
+}
 
 type RowsPreview = {
   label: string
@@ -176,6 +186,7 @@ function DatasetRowsPreviewDialog({
 function ProjectDatasets({ projectId }: { projectId: string }) {
   const query = useDatasets(projectId)
   const upload = useUploadDataset()
+  const remove = useDeleteDataset()
   const selectDataset = useWorkspaceStore((s) => s.selectDataset)
   const activeDataset = useWorkspaceStore((s) => s.datasetId)
   const [name, setName] = useState("")
@@ -198,6 +209,19 @@ function ProjectDatasets({ projectId }: { projectId: string }) {
       setName("")
       setFile(null)
       setInputKey((k) => k + 1)
+    } catch {
+      /* mutation state renders the error */
+    }
+  }
+
+  async function onDelete(datasetId: string, datasetName: string) {
+    if (remove.isPending) return
+    if (!window.confirm(`删除数据集「${datasetName}」？删除后列表中不再显示。`))
+      return
+    try {
+      await remove.mutateAsync({ projectId, datasetId })
+      if (activeDataset === datasetId) selectDataset(projectId, "")
+      if (preview?.id === datasetId) setPreview(null)
     } catch {
       /* mutation state renders the error */
     }
@@ -242,6 +266,7 @@ function ProjectDatasets({ projectId }: { projectId: string }) {
           {upload.isPending ? "导入中…" : "导入数据集"}
         </Button>
         {upload.isError && <ErrorState error={upload.error} />}
+        {remove.isError && <ErrorState error={remove.error} />}
         {upload.isSuccess && (
           <p role="status" className="text-sm text-success">
             导入成功。
@@ -268,7 +293,8 @@ function ProjectDatasets({ projectId }: { projectId: string }) {
                 <th className="p-3">数据集名称</th>
                 <th className="p-3">行数</th>
                 <th className="p-3">字段数</th>
-                <th className="p-3">操作</th>
+                <th className="p-3">上传时间</th>
+                <th className="p-3 text-right">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -290,14 +316,27 @@ function ProjectDatasets({ projectId }: { projectId: string }) {
                   <td className="p-3 tabular-nums">
                     {d.field_count.toLocaleString()}
                   </td>
-                  <td className="p-3">
-                    <Link
-                      to="/profiling"
-                      onClick={() => selectDataset(projectId, d.id)}
-                      className="font-medium underline underline-offset-4"
-                    >
-                      {activeDataset === d.id ? "继续分析" : "选择并分析"}
-                    </Link>
+                  <td className="p-3 whitespace-nowrap text-muted-foreground">
+                    {formatUploadTime(d.created_at)}
+                  </td>
+                  <td className="p-3 text-right">
+                    <div className="inline-flex flex-wrap items-center justify-end gap-3">
+                      <Link
+                        to="/profiling"
+                        onClick={() => selectDataset(projectId, d.id)}
+                        className="font-medium underline underline-offset-4"
+                      >
+                        {activeDataset === d.id ? "继续分析" : "选择并分析"}
+                      </Link>
+                      <button
+                        type="button"
+                        className="font-medium text-destructive underline underline-offset-4 disabled:opacity-50"
+                        disabled={remove.isPending}
+                        onClick={() => void onDelete(d.id, d.name)}
+                      >
+                        删除
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

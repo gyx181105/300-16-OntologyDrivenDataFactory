@@ -465,7 +465,7 @@ def create_app(
 
     if settings.app.environment != "production":
         from fastapi import Depends, HTTPException
-        from app.api.v1 import projects, datasets, governance, auth
+        from app.api.v1 import projects, datasets, governance, auth, course_ai
 
         async def browser_origin(request: Request):
             if request.method not in ("GET", "HEAD", "OPTIONS"):
@@ -475,7 +475,7 @@ def create_app(
 
         app.include_router(auth.router, prefix=settings.app.api_prefix,
                            dependencies=[Depends(browser_origin)])
-        for module in (projects, datasets, governance):
+        for module in (projects, datasets, governance, course_ai):
             app.include_router(module.router, prefix=settings.app.api_prefix,
                                dependencies=[Depends(browser_origin), Depends(auth.active_user)])
 

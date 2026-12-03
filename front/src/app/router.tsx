@@ -1,4 +1,5 @@
 import { TimelinePage } from "@/features/timeline/TimelinePage"
+import { CourseProcessPage } from "@/features/course-process/CourseProcessPage"
 import { EvaluationPage } from "@/features/evaluation/EvaluationPage"
 import { JobsPage, QualityPage } from "@/features/governance/OperationsPages"
 import { LineagePage } from "@/features/lineage/LineagePage"
@@ -292,6 +293,16 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         status: "partial",
       },
       {
+        id: "course-process",
+        path: "/course-process",
+        title: "宽表病程预览",
+        titleEn: "Course Process",
+        description: "基线宽表同行日期列 → 事件轴与状态带（试验）",
+        group: "governance",
+        icon: FlaskConical,
+        status: "partial",
+      },
+      {
         id: "gir-v2", path: "/gir-v2", title: "治理生产", titleEn: "Governance",
         description: "本体策略与审核映射驱动的治理计划", group: "governance", icon: Workflow, status: "partial",
       },
@@ -543,6 +554,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         case "exports": return <AssetPage />
         case "export-detail": return <AssetDetailPage />
         case "timeline": return <TimelinePage />
+        case "course-process": return <CourseProcessPage />
         case "gir-v2": return <GirV2Page />
         case "rules": return <RulePackListPage />
         case "rule-library": return <RuleLibraryPage />

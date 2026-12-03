@@ -13,3 +13,14 @@ export async function uploadDataset(projectId: string, name: string, file: File,
   form.append("file", file)
   return (await apiClient.post<Dataset>(path(projectId), form, { signal, timeout: env.uploadTimeout })).data
 }
+
+export async function deleteDataset(
+  projectId: string,
+  datasetId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiClient.delete(
+    path(projectId) + "/" + encodeURIComponent(datasetId),
+    { signal },
+  )
+}

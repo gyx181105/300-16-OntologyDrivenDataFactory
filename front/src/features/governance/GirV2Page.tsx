@@ -409,9 +409,7 @@ function Planner({
     <div className="space-y-5">
       <div>
         <h1 className="text-lg font-medium">治理生产</h1>
-        <p className="text-sm text-muted-foreground">
-          选规则包后点「开始治理」，自动执行并给出结果。
-        </p>
+       
       </div>
 
       <section className="space-y-3 rounded-md border p-4">

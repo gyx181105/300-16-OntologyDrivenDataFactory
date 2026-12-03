@@ -1,4 +1,9 @@
-"""Local CSV import into immutable-by-convention Arrow IPC snapshots."""
+"""Local CSV import into immutable-by-convention Arrow IPC snapshots.
+
+Import is a faithful wide-table snapshot (ADR-004): one CSV data row → one
+Arrow row, columns unchanged. Do not melt/unpivot into long event tables here;
+timeline observation streams are projected later via ontology field roles.
+"""
 
 from __future__ import annotations
 
@@ -124,6 +129,7 @@ def _normalize_row(row: list[str], width: int) -> list[str] | None:
 
 
 async def import_csv(session, root: Path, project_id: str, name: str, payload: bytes):
+    """Persist CSV as a wide Arrow snapshot (no reshape to long/event form)."""
     if not payload or not payload.strip():
         raise ValueError("CSV file is empty")
 
@@ -144,12 +150,15 @@ async def import_csv(session, root: Path, project_id: str, name: str, payload: b
         for column, value in zip(columns, normalized, strict=True):
             column.append(value)
 
+    # Wide layout only: schema width equals CSV header width; cell strings as-is.
     table = pa.table(
         {
             field: pa.array(values, type=pa.string())
             for field, values in zip(names, columns, strict=True)
         }
     )
+    if table.num_columns != width:
+        raise ValueError("Wide snapshot column count must match CSV header")
     key = uuid4().hex
     root.mkdir(parents=True, exist_ok=True)
     path = root / (key + ".arrow")

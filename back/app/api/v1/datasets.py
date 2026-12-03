@@ -3,13 +3,19 @@ import csv
 from types import SimpleNamespace
 from fastapi import APIRouter, Request, HTTPException, UploadFile, File, Form
 from app.repositories.project import get_project
-from app.repositories.dataset import list_datasets
+from app.repositories.dataset import get_dataset, list_datasets
 from app.services.dataset import import_csv
 
 router = APIRouter(prefix="/projects/{project_id}/datasets", tags=["Datasets"])
 
 def view(d):
-    return {"id":d.id,"name":d.name,"row_count":d.row_count,"field_count":d.field_count}
+    return {
+        "id": d.id,
+        "name": d.name,
+        "row_count": d.row_count,
+        "field_count": d.field_count,
+        "created_at": d.created_at,
+    }
 
 @router.get("")
 async def listing(project_id: str, request: Request):
@@ -35,6 +41,18 @@ async def upload(project_id: str, request: Request, file: UploadFile = File(...)
         raise HTTPException(422, detail[:200]) from None
     finally:
         await file.close()
+
+
+@router.delete("/{dataset_id}", status_code=204)
+async def remove(project_id: str, dataset_id: str, request: Request):
+    """逻辑删除数据集，列表不再展示。"""
+    async with request.app.state.database.transaction() as session:
+        if not await get_project(session, project_id):
+            raise HTTPException(404, "Project not found")
+        dataset = await get_dataset(session, project_id, dataset_id)
+        if dataset is None:
+            raise HTTPException(404, "Dataset not found")
+        dataset.soft_delete()
 
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
@@ -1377,7 +1395,7 @@ async def promote_table_ontology_to_gir(
             "policies": [p.model_dump(mode="json") for p in policies],
         }
 
-# Entity Timeline: scoped, read-only projection of confirmed ontology fields.
+# Entity Timeline: read-only projection; anchor/timed may preview before confirm.
 async def _timeline_context(project_id, dataset_id, request):
     from app.services.dataset import load_snapshot
     from odge.timeline.engine import configuration
@@ -1390,33 +1408,96 @@ async def _timeline_context(project_id, dataset_id, request):
             raise HTTPException(409, "Dataset changed")
         table = await run_in_threadpool(load_snapshot, request.app.state.settings.storage.datasets_dir, dataset)
     try:
-        fields = configuration(table, saved["result"])
+        config = configuration(table, saved["result"])
     except (ValueError, KeyError, TypeError):
         raise HTTPException(422, "Invalid timeline source schema") from None
-    return table, fields
+    return table, config
 
 @router.get("/{dataset_id}/timeline/config")
 async def timeline_config(project_id: str, dataset_id: str, request: Request):
-    _, fields = await _timeline_context(project_id, dataset_id, request)
-    return {"fields": fields}
+    _, config = await _timeline_context(project_id, dataset_id, request)
+    return config
 
 @router.post("/{dataset_id}/timeline/entities")
 async def timeline_entities(project_id: str, dataset_id: str, request: Request, body: dict):
     from odge.timeline.engine import entities
-    table, fields = await _timeline_context(project_id, dataset_id, request)
+    table, config = await _timeline_context(project_id, dataset_id, request)
     try:
         offset = int(body.get("offset", 0))
         if offset < 0:
             raise ValueError()
-        return await run_in_threadpool(entities, table, fields, body["entity_field"], str(body.get("search",""))[:200], offset, 100)
+        return await run_in_threadpool(
+            entities, table, config["fields"], body["entity_field"],
+            str(body.get("search", ""))[:200], offset, 100,
+        )
     except (ValueError, KeyError, TypeError):
         raise HTTPException(422, "Invalid entity selection") from None
 
 @router.post("/{dataset_id}/timeline/records")
 async def timeline_records(project_id: str, dataset_id: str, request: Request, body: dict):
     from odge.timeline.engine import timeline
-    table, fields = await _timeline_context(project_id, dataset_id, request)
+    table, config = await _timeline_context(project_id, dataset_id, request)
     try:
-        return await run_in_threadpool(timeline, table, fields, body["entity_field"], body["entity_id"], body.get("anchor_field"), body.get("state_fields", []))
+        return await run_in_threadpool(
+            timeline, table, config["fields"], body["entity_field"], body["entity_id"],
+            body.get("anchor_field"), body.get("state_fields", []),
+        )
     except (ValueError, KeyError, TypeError):
         raise HTTPException(422, "Invalid timeline selection or record budget exceeded") from None
+
+
+# ---------------------------------------------------------------------------
+# Course process preview (wide-row dated columns) — independent of ontology timeline
+# ---------------------------------------------------------------------------
+async def _course_table(project_id: str, dataset_id: str, request: Request):
+    from app.services.dataset import load_snapshot
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        table = await run_in_threadpool(
+            load_snapshot, request.app.state.settings.storage.datasets_dir, dataset
+        )
+    return table
+
+
+@router.get("/{dataset_id}/course-process/config")
+async def course_process_config(project_id: str, dataset_id: str, request: Request):
+    from odge.course.wide_row import configuration
+    table = await _course_table(project_id, dataset_id, request)
+    return await run_in_threadpool(configuration, table)
+
+
+@router.post("/{dataset_id}/course-process/entities")
+async def course_process_entities(project_id: str, dataset_id: str, request: Request, body: dict):
+    from odge.course.wide_row import list_entities, prefer_entity_column
+    table = await _course_table(project_id, dataset_id, request)
+    entity_column = body.get("entity_column") or prefer_entity_column(table.column_names)
+    if not entity_column:
+        raise HTTPException(422, "No entity column")
+    try:
+        offset = int(body.get("offset", 0))
+        if offset < 0:
+            raise ValueError()
+        return await run_in_threadpool(
+            list_entities,
+            table,
+            entity_column,
+            str(body.get("search", ""))[:200],
+            offset,
+            100,
+        )
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(422, "Invalid entity selection") from None
+
+
+@router.post("/{dataset_id}/course-process/records")
+async def course_process_records(project_id: str, dataset_id: str, request: Request, body: dict):
+    from odge.course.wide_row import prefer_entity_column, project_entity
+    table = await _course_table(project_id, dataset_id, request)
+    entity_column = body.get("entity_column") or prefer_entity_column(table.column_names)
+    entity_id = str(body.get("entity_id") or "").strip()
+    if not entity_column or not entity_id:
+        raise HTTPException(422, "entity_id required")
+    try:
+        return await run_in_threadpool(project_entity, table, entity_column, entity_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)[:200]) from None

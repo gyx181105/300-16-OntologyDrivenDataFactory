@@ -4,6 +4,7 @@ import { useProjects } from "@/hooks/use-projects"
 import { useDatasets } from "@/hooks/use-datasets"
 import { useProductionProgress } from "@/hooks/use-production-progress"
 import { useWorkspaceStore } from "@/stores/workspace-store"
+import { WorkspaceScopeSelects } from "@/components/common/WorkspaceScopeSelects"
 import {
   linkStateForStep,
   productionSteps,
@@ -17,7 +18,7 @@ function stepIndex(pathname: string) {
   return -1
 }
 
-/** 仅在生产阶段页显示步骤条；项目/数据集在工作台与项目详情选择。 */
+/** 仅在生产阶段页显示步骤条；可直接切换当前项目 / 数据集。 */
 export function ProductionBar() {
   const { pathname } = useLocation()
   const step = stepIndex(pathname)
@@ -43,6 +44,7 @@ export function ProductionBar() {
   return (
     <div className="shrink-0 border-b bg-background">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2 text-sm">
+        <WorkspaceScopeSelects size="sm" />
         <nav
           aria-label="数据生产阶段"
           className="flex min-w-0 flex-1 flex-wrap items-center gap-1"

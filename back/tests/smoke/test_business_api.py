@@ -43,7 +43,11 @@ def test_project_dataset(client):
     )
     assert response.status_code == 201
     assert response.json()["row_count"] == 1
+    dataset_id = response.json()["id"]
     assert len(client.get(url).json()) == 1
+    assert client.delete(f"{url}/{dataset_id}").status_code == 204
+    assert client.get(url).json() == []
+    assert client.delete(f"{url}/{dataset_id}").status_code == 404
 
 
 def test_unknown_project(client):
