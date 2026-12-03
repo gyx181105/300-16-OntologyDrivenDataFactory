@@ -1,6 +1,6 @@
-"""Compose profile, semantic recognition, retrieval and SIR proposal."""
+"""Compose profile, lexical retrieval and SIR proposal (no rule classifier)."""
 from odge.profiling.models import FieldProfile
-from odge.semantic.models import SemanticResult
+from odge.semantic.models import SemanticResult, metadata_only_semantic
 from odge.matching.retriever import ConceptRetriever
 from odge.matching.scoring import score_concept
 from odge.sir.models import SemanticField
@@ -15,8 +15,9 @@ class OntologyAligner:
         self.retriever = retriever
         self.threshold, self.margin, self.top_k = threshold, margin, top_k
 
-    def align(self, field: FieldProfile, semantic: SemanticResult, *, field_id: str,
+    def align(self, field: FieldProfile, semantic: SemanticResult | None = None, *, field_id: str,
               source_id: str, table_id: str, snapshot_id: str, profile_ref: str) -> SemanticField:
+        semantic = semantic or metadata_only_semantic(field.ordinal, field.name)
         if (field.ordinal, field.name) != (semantic.ordinal, semantic.name):
             raise ValueError("Semantic result does not match field")
         snapshot = self.retriever.snapshot

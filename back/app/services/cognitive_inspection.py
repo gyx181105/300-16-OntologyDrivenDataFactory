@@ -6,7 +6,6 @@ import atexit
 from datetime import datetime, timezone
 from odge.evaluation.telemetry import delta
 from odge.retrieval.index_manager import IndexManager
-from odge.evidence.contracts import Evidence
 from threading import Lock
 from infrastructure.model_gateway.configuration import load_models_config
 from infrastructure.model_gateway.gateway import ModelGateway, DataClassification
@@ -114,23 +113,3 @@ def inspect_cognitive(root,dataset,snapshot,project_id,records,offset,limit):
         raise
     finally:
         _lock.release()
-
-
-def profile_support(snapshot, field, recognized, context):
-    """仅使用非词法画像信号，避免把名称匹配重复算作独立证据。"""
-    if recognized.kind == "unknown":
-        return []
-    candidate=next((x for x in recognized.candidates if x.kind==recognized.kind),None)
-    if candidate is None:
-        return []
-    pattern=candidate.evidence.get("effective_pattern",0)
-    physical=candidate.evidence.get("physical",0)
-    output=[]
-    for concept in snapshot.concepts:
-        if concept.semantic_type != recognized.kind:
-            continue
-        if pattern >= .95 and physical == 1:
-            output.append(Evidence(concept_id=concept.concept_id,channel="profile",
-                support=pattern,source="effective_pattern_and_physical"))
-        # 同名上下文依赖词法信号，暂不作为独立仲裁支持。
-    return output

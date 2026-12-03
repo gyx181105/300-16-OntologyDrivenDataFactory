@@ -1,7 +1,6 @@
 import pytest
 from pydantic import ValidationError, TypeAdapter
 from odge.profiling.profiler import profile_fields
-from odge.semantic.classifier import SemanticClassifier
 from odge.semantic.type_system import SemanticType
 from odge.ontology.concepts import Concept, OntologySnapshot
 from odge.ontology.alignment import OntologyAligner
@@ -21,7 +20,7 @@ def inputs():
                 semantic_type=SemanticType.PERSON_NAME, physical_types={"string"}),))
     field = profile_fields(["XM"], [(" Synthetic ",)]).fields[0]
     sir = OntologyAligner(ConceptRetriever(snapshot)).align(
-        field, SemanticClassifier().recognize(field), field_id="f1", source_id="s1",
+        field, field_id="f1", source_id="s1",
         table_id="t1", snapshot_id="snap1", profile_ref="p1")
     return sir, snapshot
 

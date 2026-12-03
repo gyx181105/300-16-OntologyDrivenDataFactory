@@ -6,8 +6,7 @@ from pathlib import Path
 from odge.ontology.concepts import OntologySnapshot
 from odge.ontology.alignment import OntologyAligner
 from odge.matching.retriever import ConceptRetriever
-from odge.semantic.models import SemanticResult
-from odge.semantic.type_system import SemanticType
+from odge.semantic.models import metadata_only_semantic
 from app.services.inspection import inspect_snapshot
 
 def _ontology_path(config, ontology_id: str, version: str) -> Path:
@@ -63,8 +62,7 @@ def align_snapshot(root, dataset, snapshot):
     aligner = OntologyAligner(ConceptRetriever(snapshot))
     return {"ontology_id": snapshot.ontology_id, "ontology_version": snapshot.version,
             "sampled_rows": profile.sampled_rows, "truncated": profile.truncated,
-            "fields": [aligner.align(f, SemanticResult(ordinal=f.ordinal, name=f.name, kind=SemanticType.UNKNOWN,
-        candidates=[], review_required=True, reason="legacy_metadata_only", type_system_version="metadata-only"),
+            "fields": [aligner.align(f, metadata_only_semantic(f.ordinal, f.name),
                        field_id=f"f{f.ordinal}", source_id=dataset.source_id, table_id=dataset.id,
                        snapshot_id=dataset.id, profile_ref=f"{dataset.content_hash}:{f.ordinal}")
                        for f in profile.fields]}

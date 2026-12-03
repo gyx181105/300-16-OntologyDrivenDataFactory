@@ -1,6 +1,5 @@
 import pytest
 from odge.profiling.profiler import profile_fields
-from odge.semantic.classifier import SemanticClassifier
 from odge.semantic.type_system import SemanticType as T
 from odge.ontology.concepts import Concept, OntologySnapshot
 from odge.ontology.relations import ConceptRelation, RelationType, validate_relations
@@ -18,9 +17,9 @@ def snapshot(*concepts):
 
 def align(s, name="PAT_ID", value="001"):
     field = profile_fields([name], [(value,)]).fields[0]
-    semantic = SemanticClassifier().recognize(field)
-    return OntologyAligner(ConceptRetriever(s)).align(field, semantic,
-        field_id="f1", source_id="s1", table_id="t1", snapshot_id="snap1", profile_ref="p1")
+    return OntologyAligner(ConceptRetriever(s)).align(
+        field, field_id="f1", source_id="s1", table_id="t1", snapshot_id="snap1", profile_ref="p1")
+
 
 def test_proposal():
     s = snapshot(concept())
