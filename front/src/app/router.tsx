@@ -1,3 +1,4 @@
+import { TimelinePage } from "@/features/timeline/TimelinePage"
 import { EvaluationPage } from "@/features/evaluation/EvaluationPage"
 import { JobsPage, QualityPage } from "@/features/governance/OperationsPages"
 import { LineagePage } from "@/features/lineage/LineagePage"
@@ -531,6 +532,7 @@ import { ModelSettingsPage } from "@/features/settings/ModelSettingsPage"
         case "lineage": return <LineagePage />
         case "exports": return <AssetPage />
         case "export-detail": return <AssetDetailPage />
+        case "timeline": return <TimelinePage />
         case "gir-v2": return <GirV2Page />
         case "rules": return <RulePackListPage />
         case "rule-library": return <RuleLibraryPage />

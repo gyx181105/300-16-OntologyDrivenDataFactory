@@ -1376,3 +1376,47 @@ async def promote_table_ontology_to_gir(
             ],
             "policies": [p.model_dump(mode="json") for p in policies],
         }
+
+# Entity Timeline: scoped, read-only projection of confirmed ontology fields.
+async def _timeline_context(project_id, dataset_id, request):
+    from app.services.dataset import load_snapshot
+    from odge.timeline.engine import configuration
+    saved = await get_table_ontology_draft(project_id, dataset_id, request)
+    if saved.get("stale"):
+        raise HTTPException(409, "Ontology draft is stale")
+    async with request.app.state.database.session() as session:
+        dataset = await scoped_dataset(session, project_id, dataset_id)
+        if dataset.content_hash != saved.get("content_hash"):
+            raise HTTPException(409, "Dataset changed")
+        table = await run_in_threadpool(load_snapshot, request.app.state.settings.storage.datasets_dir, dataset)
+    try:
+        fields = configuration(table, saved["result"])
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(422, "Invalid timeline source schema") from None
+    return table, fields
+
+@router.get("/{dataset_id}/timeline/config")
+async def timeline_config(project_id: str, dataset_id: str, request: Request):
+    _, fields = await _timeline_context(project_id, dataset_id, request)
+    return {"fields": fields}
+
+@router.post("/{dataset_id}/timeline/entities")
+async def timeline_entities(project_id: str, dataset_id: str, request: Request, body: dict):
+    from odge.timeline.engine import entities
+    table, fields = await _timeline_context(project_id, dataset_id, request)
+    try:
+        offset = int(body.get("offset", 0))
+        if offset < 0:
+            raise ValueError()
+        return await run_in_threadpool(entities, table, fields, body["entity_field"], str(body.get("search",""))[:200], offset, 100)
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(422, "Invalid entity selection") from None
+
+@router.post("/{dataset_id}/timeline/records")
+async def timeline_records(project_id: str, dataset_id: str, request: Request, body: dict):
+    from odge.timeline.engine import timeline
+    table, fields = await _timeline_context(project_id, dataset_id, request)
+    try:
+        return await run_in_threadpool(timeline, table, fields, body["entity_field"], body["entity_id"], body.get("anchor_field"), body.get("state_fields", []))
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(422, "Invalid timeline selection or record budget exceeded") from None
